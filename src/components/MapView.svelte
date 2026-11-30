@@ -2,24 +2,10 @@
   import { Map } from 'mapbox-gl';
   import '../../node_modules/mapbox-gl/dist/mapbox-gl.css';
   import { onMount, onDestroy } from 'svelte';
-  import { routeStore } from '../stores/routeStore.js';
 
   export let map;
 
   let mapContainer;
-  let trackpoints;
-  let trackpointsInProgress;
-  let coordinates;
-  let coordinateCount;
-  let position;
-
-  routeStore.subscribe(state => {
-    trackpoints = state.trackpoints;
-    trackpointsInProgress = state.trackpointsInProgress;
-    coordinates = state.coordinates;
-    coordinateCount = state.coordinateCount;
-    position = state.position;
-  });
 
   onMount(() => {
     map = createMap();

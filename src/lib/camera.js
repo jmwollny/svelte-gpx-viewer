@@ -1,0 +1,32 @@
+// Camera moves and view presets.
+
+export const DEFAULT_ZOOM = 15;
+export const REALTIME_ZOOM = 17;
+export const OVERVIEW = { pitch: 0, zoom: 12 };
+export const DETAIL = { pitch: 50, zoom: 15 };
+
+const EASE_DURATION = 600; // ms, for button presses
+export const STEP_DURATION = 200; // ms, for step playback and slider seeks
+
+/**
+ * Eases the camera to `center` at a steady speed.
+ * @param {import('mapbox-gl').Map | undefined} map
+ * @param {[number, number] | null} center
+ * @param {{ zoom: number, pitch: number }} view
+ */
+export const easeCamera = (map, center, { zoom, pitch }, duration = EASE_DURATION) => {
+  if (!map || !center) return;
+  map.panTo(center, { zoom, pitch, duration, easing: (t) => t });
+};
+
+/**
+ * Moves the camera to `center` at once. Real-time playback calls this every
+ * frame; easing would restart each frame and judder.
+ * @param {import('mapbox-gl').Map | undefined} map
+ * @param {[number, number] | null} center
+ * @param {{ zoom: number, pitch: number }} view
+ */
+export const followCamera = (map, center, { zoom, pitch }) => {
+  if (!map || !center) return;
+  map.jumpTo({ center, zoom, pitch });
+};

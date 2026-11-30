@@ -8,34 +8,37 @@
   import SkipBack from 'carbon-icons-svelte/lib/SkipBack.svelte';
   import ZoomOutArea from 'carbon-icons-svelte/lib/ZoomOutArea.svelte';
   import { routeStore } from '../stores/routeStore.js';
+  import { DETAIL, OVERVIEW } from '../lib/camera.js';
+
+  export let player;
 
   let paused;
-  let files;
   let realTime;
+  let files = [];
 
   routeStore.subscribe(state => {
     paused = state.paused;
-    files = state.files;
     realTime = state.realTime;
   });
 
-  export let togglePause;
-  export let zoomIn;
-  export let zoomOut;
-  export let restart;
-  export let showDetail;
-  export let showOverview;
-  export let uploadFile;
-  export let toggleRealTime;
+  const openFile = async (e) => {
+    const file = e.detail[0];
+    if (!file) return;
+    try {
+      await player.loadGpxFile(file);
+    } catch (err) {
+      alert(`Could not load ${file.name}: ${err.message}`);
+    }
+  };
 </script>
 
 <div class="row">
   {#if paused}
-    <Button size="field" icon={PlayFilledAlt} on:click={togglePause}>Play</Button>
+    <Button size="field" icon={PlayFilledAlt} on:click={player.togglePause}>Play</Button>
   {:else}
-    <Button size="field" icon={PauseFilled} on:click={togglePause}>Pause</Button>
+    <Button size="field" icon={PauseFilled} on:click={player.togglePause}>Pause</Button>
   {/if}
-  <Button size="field" kind="secondary" icon={SkipBack} on:click={restart}>Restart</Button>
+  <Button size="field" kind="secondary" icon={SkipBack} on:click={player.restart}>Restart</Button>
   <FileUploaderButton
     size="field"
     kind="tertiary"
@@ -43,18 +46,18 @@
     disableLabelChanges
     accept={['.gpx']}
     {files}
-    on:change={uploadFile}
+    on:change={openFile}
   />
 </div>
 
 <div class="row camera">
   <span class="camera-label">Camera</span>
-  <Button size="field" kind="ghost" icon={ZoomIn} iconDescription="Zoom in" on:click={zoomIn} />
-  <Button size="field" kind="ghost" icon={ZoomOut} iconDescription="Zoom out" on:click={zoomOut} />
-  <Button size="field" kind="ghost" icon={ZoomReset} iconDescription="Reset zoom" on:click={showDetail} />
-  <Button size="field" kind="ghost" icon={ZoomOutArea} iconDescription="Show overview" on:click={showOverview} />
+  <Button size="field" kind="ghost" icon={ZoomIn} iconDescription="Zoom in" on:click={() => player.zoomBy(1)} />
+  <Button size="field" kind="ghost" icon={ZoomOut} iconDescription="Zoom out" on:click={() => player.zoomBy(-1)} />
+  <Button size="field" kind="ghost" icon={ZoomReset} iconDescription="Reset zoom" on:click={() => player.setView(DETAIL)} />
+  <Button size="field" kind="ghost" icon={ZoomOutArea} iconDescription="Show overview" on:click={() => player.setView(OVERVIEW)} />
   <div class="realtime">
-    <Checkbox bind:checked={realTime} labelText="Real-time" on:change={() => toggleRealTime(realTime)} />
+    <Checkbox bind:checked={realTime} labelText="Real-time" on:change={() => player.toggleRealTime(realTime)} />
   </div>
 </div>
 

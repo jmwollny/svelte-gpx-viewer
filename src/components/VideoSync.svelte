@@ -14,8 +14,7 @@
     parseTimecode,
   } from '../lib/timecode.js';
 
-  export let setSyncPoints;
-  export let seekVideoTime;
+  export let player;
 
   $: timestamps = $routeStore.timestamps;
   $: rideStart = timestamps[0];
@@ -55,15 +54,15 @@
     rows = rows;
     if (parsed === null) return;
     const key = field === 'video' ? 'videoTime' : field === 'ride' ? 'rideTime' : 'rate';
-    setSyncPoints(points.map((p, j) => (j === i ? { ...p, [key]: parsed } : p)));
+    player.setSyncPoints(points.map((p, j) => (j === i ? { ...p, [key]: parsed } : p)));
   };
 
-  const removePoint = (i) => setSyncPoints(points.filter((_, j) => j !== i));
+  const removePoint = (i) => player.setSyncPoints(points.filter((_, j) => j !== i));
 
   // Shifts the ride time of the sync point on screen. + moves the map later.
   const nudge = (seconds) => {
     if (active < 0) return;
-    setSyncPoints(
+    player.setSyncPoints(
       points.map((p, i) => (i === active ? { ...p, rideTime: p.rideTime + seconds * 1000 } : p))
     );
   };
@@ -90,7 +89,7 @@
     if (videoTime === null || rideTime === null || rate === null) return;
     // A point at the same video time replaces the old one
     const others = points.filter((p) => p.videoTime !== videoTime);
-    if (setSyncPoints([...others, { videoTime, rideTime, rate }], videoTime)) {
+    if (player.setSyncPoints([...others, { videoTime, rideTime, rate }], videoTime)) {
       newVideo = '';
       newRide = '';
     }
@@ -102,7 +101,7 @@
     const seconds = parseTimecode(gotoText);
     gotoInvalid = seconds === null;
     if (!gotoInvalid) {
-      seekVideoTime(seconds);
+      player.seekVideoTime(seconds);
     }
   };
 

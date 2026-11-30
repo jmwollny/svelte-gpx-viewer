@@ -1,0 +1,276 @@
+// Playback engine: loading a ride, play/pause, seeking, camera presets and
+// video sync. It has no UI; components call these actions, and read state
+// from routeStore and clockStore.
+//
+// There are two playback loops, both on requestAnimationFrame:
+// - 'steps': advances one GPS point per frame.
+// - 'realtime': advances a video clock (`videoTime`, seconds) with wall-clock
+//   time. The sync points turn it into a ride time, and the per-point
+//   timestamps decide where the marker is.
+
+import { routeStore } from '../stores/routeStore.js';
+import { clockStore } from '../stores/clockStore.js';
+import { parseGpx } from './gpx.js';
+import { indexAtTime, positionAtTime } from './timeline.js';
+import {
+  defaultSyncPoints,
+  normalizeSyncPoints,
+  rideTimeAtVideoTime,
+  videoEndTime,
+  videoTimeAtRideTime,
+} from './sync.js';
+import { loadSyncPoints, saveSyncPoints } from './syncStorage.js';
+import { createRouteLayer } from './routeLayer.js';
+import {
+  DEFAULT_ZOOM,
+  REALTIME_ZOOM,
+  STEP_DURATION,
+  easeCamera,
+  followCamera,
+} from './camera.js';
+
+/**
+ * @param {() => import('mapbox-gl').Map | undefined} getMap the map, once MapView has created it
+ */
+export const createPlayer = (getMap) => {
+  let state;
+  routeStore.subscribe((s) => (state = s));
+  const update = (changes) => routeStore.update((s) => ({ ...s, ...changes }));
+
+  const layer = createRouteLayer(getMap);
+
+  let animation = null; // requestAnimationFrame handle
+  let mode = null; // 'steps' or 'realtime' while a loop runs
+  let videoTime = null; // seconds into the video shown by real-time playback
+
+  const hasRoute = () => state.coords.length > 0;
+  const canSync = () => state.timestamps.length > 1 && state.syncPoints.length > 0;
+  const rideEnd = () => state.timestamps[state.timestamps.length - 1];
+
+  const stopLoop = () => {
+    if (animation !== null) cancelAnimationFrame(animation);
+    animation = null;
+    mode = null;
+  };
+
+  const finish = () => {
+    stopLoop();
+    update({ paused: true });
+  };
+
+  // Video time for what the map shows now. Worked out again from the point
+  // index if the map was moved some other way (step playback, mode switch).
+  const syncedVideoTime = () => {
+    const ts = state.timestamps;
+    const points = state.syncPoints;
+    if (videoTime === null || indexAtTime(ts, rideTimeAtVideoTime(videoTime, points)) !== state.position) {
+      return videoTimeAtRideTime(ts[state.position], points);
+    }
+    return videoTime;
+  };
+
+  // Shows point `index`: draws the line to it, puts the marker on it and eases
+  // the camera there.
+  const showPoint = (index) => {
+    const lngLat = state.coords[index];
+    layer.drawTo(index);
+    layer.setMarker(lngLat);
+    easeCamera(getMap(), lngLat, state, STEP_DURATION);
+    return lngLat;
+  };
+
+  // Draws the ride as it was at the current `videoTime`: extends (or trims)
+  // the line to the last point passed, and puts the marker and camera at the
+  // interpolated position. Returns the ride time shown (epoch ms).
+  const renderVideoTime = () => {
+    const rideTime = rideTimeAtVideoTime(videoTime, state.syncPoints);
+    clockStore.set({ videoTime, rideTime });
+    const { index, lngLat } = positionAtTime(state.timestamps, state.coords, rideTime);
+    layer.drawTo(index);
+    if (index !== state.position) {
+      update({ position: index, longLat: state.coords[index] });
+    }
+    layer.setMarker(lngLat);
+    followCamera(getMap(), lngLat, state);
+    return rideTime;
+  };
+
+  const startRealTime = () => {
+    // Resume from the exact moment we paused, unless the map moved since.
+    videoTime = syncedVideoTime();
+    if (videoTime >= videoEndTime(state.syncPoints, rideEnd())) {
+      // Pressing Play at the end starts again from video 0:00
+      videoTime = 0;
+    }
+    let lastFrame = performance.now();
+    const tick = (now) => {
+      videoTime += Math.max(0, now - lastFrame) / 1000;
+      lastFrame = now;
+      renderVideoTime();
+      // Sync points can change during playback, so check the end every frame
+      if (videoTime >= videoEndTime(state.syncPoints, rideEnd())) {
+        finish();
+        return;
+      }
+      animation = requestAnimationFrame(tick);
+    };
+    mode = 'realtime';
+    animation = requestAnimationFrame(tick);
+  };
+
+  const startSteps = () => {
+    const tick = () => {
+      const pos = state.position;
+      const lngLat = showPoint(pos);
+      if (pos >= state.coords.length - 1) {
+        update({ longLat: lngLat });
+        finish();
+        return;
+      }
+      // `position` is the next point to draw
+      update({ position: pos + 1, longLat: lngLat });
+      animation = requestAnimationFrame(tick);
+    };
+    mode = 'steps';
+    animation = requestAnimationFrame(tick);
+  };
+
+  const start = () => {
+    stopLoop();
+    if (!hasRoute()) {
+      update({ paused: true });
+      return;
+    }
+    update({ paused: false });
+    if (state.realTime && canSync()) {
+      startRealTime();
+    } else {
+      startSteps();
+    }
+  };
+
+  const stop = () => {
+    if (state.paused) return;
+    const wasRealTime = mode === 'realtime';
+    finish();
+    // In real-time mode the marker is already at the interpolated position
+    if (!hasRoute() || wasRealTime) return;
+    const lngLat = state.coords[state.position];
+    layer.setMarker(lngLat);
+    easeCamera(getMap(), lngLat, state);
+  };
+
+  const togglePause = () => (state.paused ? start() : stop());
+
+  const restart = () => {
+    // Reset before starting. Real-time mode restarts at video 0:00, which may
+    // be before or after the first point, depending on the sync points.
+    stopLoop();
+    update({ position: 0 });
+    layer.drawTo(0);
+    if (state.realTime && canSync()) {
+      videoTime = 0;
+      renderVideoTime();
+    } else {
+      videoTime = null;
+    }
+    start();
+  };
+
+  // Called by the slider once it has set `position`.
+  const seek = () => {
+    if (!hasRoute()) return;
+    if (state.realTime && canSync()) {
+      videoTime = videoTimeAtRideTime(state.timestamps[state.position], state.syncPoints);
+      renderVideoTime();
+    } else {
+      update({ longLat: showPoint(state.position) });
+    }
+  };
+
+  const seekVideoTime = (seconds) => {
+    if (!canSync() || !Number.isFinite(seconds)) return;
+    videoTime = seconds;
+    renderVideoTime();
+  };
+
+  // Replaces the sync points. By default the video time stays where it is and
+  // the map moves to match, so you can hold a frame of the footage still and
+  // nudge the map until it lines up. Pass `jumpTo` (video seconds) to show a
+  // particular moment instead, e.g. a newly added cut.
+  // Returns false if the points are invalid.
+  const setSyncPoints = (points, jumpTo = null) => {
+    const clean = normalizeSyncPoints(points);
+    if (!canSync() || !clean) return false;
+    videoTime = jumpTo ?? syncedVideoTime();
+    update({ syncPoints: clean });
+    saveSyncPoints(state.timestamps, clean);
+    if (state.realTime) renderVideoTime();
+    return true;
+  };
+
+  // Eases the camera to a new zoom and/or pitch, centred on the marker.
+  const setView = (view) => {
+    update(view);
+    easeCamera(getMap(), layer.markerPosition(), state);
+  };
+
+  const zoomBy = (delta) => setView({ zoom: state.zoom + delta });
+
+  const toggleRealTime = (value) => {
+    setView({ realTime: value, zoom: value ? REALTIME_ZOOM : DEFAULT_ZOOM });
+    if (!state.paused && animation !== null) {
+      // Restart in the new mode (store updates apply synchronously)
+      start();
+    } else if (value && canSync()) {
+      // Paused: show the video time for where the map is now
+      videoTime = syncedVideoTime();
+      renderVideoTime();
+    }
+  };
+
+  // Reads a GPX file and starts playing it. Throws an Error with a message
+  // for the user if the file can't be used.
+  const loadGpxFile = async (file) => {
+    const route = parseGpx(await file.text());
+    if (route.points.length === 0) {
+      throw new Error('no track points found');
+    }
+    if (route.droppedPoints > 0) {
+      console.warn(`Dropped ${route.droppedPoints} points with a missing or out-of-order time`);
+    }
+
+    stop();
+    videoTime = null;
+    clockStore.set({ videoTime: null, rideTime: null });
+    const coords = route.points.map((p) => [p.lon, p.lat]);
+    const timestamps = route.hasTimes ? route.points.map((p) => p.time) : [];
+    update({
+      position: 0,
+      longLat: coords[0],
+      coords,
+      timestamps,
+      realTime: route.hasTimes,
+      name: route.name || file.name,
+      // Reuse sync points saved for this ride, else start video 0:00 at the ride start
+      syncPoints: route.hasTimes
+        ? loadSyncPoints(timestamps) || defaultSyncPoints(timestamps[0])
+        : [],
+    });
+    layer.setRoute(coords);
+    start();
+  };
+
+  return {
+    loadGpxFile,
+    togglePause,
+    stop,
+    restart,
+    seek,
+    seekVideoTime,
+    setSyncPoints,
+    setView,
+    zoomBy,
+    toggleRealTime,
+  };
+};

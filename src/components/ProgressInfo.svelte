@@ -2,7 +2,8 @@
   import { routeStore } from '../stores/routeStore.js';
   import { formatClock } from '../lib/timecode.js';
 
-  $: ({ position, coordinateCount, longLat, zoom, pitch, timestamps } = $routeStore);
+  $: ({ position, longLat, zoom, pitch, timestamps } = $routeStore);
+  $: pointCount = $routeStore.coords.length;
 
   const formatCount = (n) => n.toLocaleString();
   const formatLngLat = (lngLat) =>
@@ -16,7 +17,7 @@
 <dl class="info">
   <div>
     <dt>Point</dt>
-    <dd>{coordinateCount ? `${formatCount(position + 1)} / ${formatCount(coordinateCount)}` : '–'}</dd>
+    <dd>{pointCount ? `${formatCount(position + 1)} / ${formatCount(pointCount)}` : '–'}</dd>
   </div>
   <div class="wide">
     <dt>Lat, long</dt>
