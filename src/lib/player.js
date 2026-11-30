@@ -141,11 +141,20 @@ export const createPlayer = (getMap) => {
   // go-to-time, keyboard shortcuts) operate it. Several clips (the chapters
   // of a recording) play one after another as one timeline: `state.videos`
   // is the playlist (see playlist.js) and `videoTime` is the time on it.
-  // The player decides which clip is in the <video> element.
+  //
+  // VideoPanel gives the player two stacked <video> elements. The visible
+  // one (`videoEl`) plays the current clip while the hidden one (`standbyEl`)
+  // loads the next, so when a clip ends the two swap and the next clip plays
+  // at once, with no black frame while it loads. `state.videoSlot` says
+  // which element is visible. With a single element, clips are loaded into
+  // it one after another instead.
 
-  let videoEl = null; // the <video> element, once VideoPanel has attached it
-  let clipIndex = 0; // which clip of the playlist is in the element
-  let pendingClip = null; // { localTime, play } to apply once a new clip has loaded
+  let videoEl = null; // the visible <video>, playing the current clip
+  let standbyEl = null; // the hidden <video>, preloading the next clip
+  let slot = 0; // which of VideoPanel's two elements is visible
+  let clipIndex = 0; // which clip of the playlist is in videoEl
+  let standbyClip = null; // which clip standbyEl holds, if any
+  let pendingClip = null; // { localTime, play } to apply once videoEl has loaded a clip
   const playlist = () => state.videos;
   const usingVideo = () => videoEl !== null && playlist().length > 0 && hasRoute() && canSync();
 
@@ -183,13 +192,52 @@ export const createPlayer = (getMap) => {
     if (playing && typeof playing.catch === 'function') playing.catch(() => {});
   };
 
-  // Puts clip `index` in the element, then (once it has loaded) moves to
-  // `localTime` in it and plays if asked
+  // Starts loading the clip after the current one in the hidden element
+  const preloadNext = () => {
+    const next = clipIndex + 1;
+    if (!standbyEl || next >= playlist().length) {
+      standbyClip = null;
+      return;
+    }
+    if (standbyClip === next) return;
+    standbyClip = next;
+    standbyEl.src = playlist()[next].url;
+  };
+
+  // Puts clip `index` in the visible element, then (once it has loaded) moves
+  // to `localTime` in it and plays if asked
   const loadClip = (index, localTime, play) => {
     clipIndex = index;
     update({ activeVideo: index });
     pendingClip = { localTime, play };
     videoEl.src = playlist()[index].url; // 'loadedmetadata' applies pendingClip
+    preloadNext();
+  };
+
+  // Shows the clip the hidden element has preloaded: the elements swap, so it
+  // plays straight away
+  const swapToStandby = (localTime, play) => {
+    const previous = videoEl;
+    videoEl = standbyEl;
+    standbyEl = previous;
+    slot = 1 - slot;
+    clipIndex = standbyClip;
+    standbyClip = null;
+    pendingClip = null;
+    update({ activeVideo: clipIndex, videoSlot: slot });
+    // Events from the now-hidden element are ignored, so pausing it is silent
+    if (!previous.paused) previous.pause();
+    if (videoEl.currentTime !== localTime) videoEl.currentTime = localTime;
+    if (play) playVideo();
+    followVideo();
+    preloadNext();
+  };
+
+  // Shows clip `index` at `localTime`: from the hidden element if it has
+  // that clip ready, else by loading it into the visible one
+  const showClip = (index, localTime, play) => {
+    if (standbyEl && standbyClip === index) swapToStandby(localTime, play);
+    else loadClip(index, localTime, play);
   };
 
   const applyPendingClip = () => {
@@ -215,12 +263,21 @@ export const createPlayer = (getMap) => {
     },
     // At the end of a clip, carry on with the next one
     ended: () => {
-      if (clipIndex < playlist().length - 1) loadClip(clipIndex + 1, 0, true);
+      if (clipIndex < playlist().length - 1) showClip(clipIndex + 1, 0, true);
       else onVideoStopped();
     },
     seeked: followVideo,
     loadedmetadata: applyPendingClip,
   };
+  // Only the visible element drives the player; the hidden one is preloading
+  const guardedListeners = Object.fromEntries(
+    Object.entries(videoListeners).map(([event, handler]) => [
+      event,
+      (e) => {
+        if (e.target === videoEl) handler(e);
+      },
+    ])
+  );
 
   // Moves the video (and so the map) to `seconds` on the playlist timeline,
   // switching clip if needed. Plays afterwards if `play`, else keeps the
@@ -232,7 +289,7 @@ export const createPlayer = (getMap) => {
     videoTime = playlist()[index].offset + localTime;
     renderVideoTime();
     if (index !== clipIndex) {
-      loadClip(index, localTime, keepPlaying);
+      showClip(index, localTime, keepPlaying);
     } else {
       videoEl.currentTime = localTime;
       if (play) playVideo();
@@ -240,25 +297,34 @@ export const createPlayer = (getMap) => {
   };
 
   /**
-   * Attaches the <video> to drive the map, or detaches it with null (for
-   * example when the browser can't play it). VideoPanel calls this.
-   * @param {HTMLVideoElement | null} element
+   * Attaches VideoPanel's <video> elements to drive the map: [visible,
+   * standby], or just one. Null detaches them (for example when the browser
+   * can't play the video), and the map goes back to its own clock.
+   * @param {HTMLVideoElement[] | null} elements
    */
-  const setVideoElement = (element) => {
-    if (element === videoEl) return;
-    if (videoEl) {
-      for (const [event, handler] of Object.entries(videoListeners)) {
-        videoEl.removeEventListener(event, handler);
+  const setVideoElements = (elements) => {
+    const list = (elements ?? []).filter(Boolean).slice(0, 2);
+    const current = [videoEl, standbyEl].filter(Boolean);
+    if (list.length === current.length && list.every((el) => current.includes(el))) return;
+    for (const el of current) {
+      for (const [event, handler] of Object.entries(guardedListeners)) {
+        el.removeEventListener(event, handler);
       }
+    }
+    if (current.length) {
       pendingClip = null;
       if (mode === 'video') finish();
     }
-    videoEl = element;
+    [videoEl = null, standbyEl = null] = list;
+    slot = 0;
+    standbyClip = null;
     if (!videoEl) return;
-    for (const [event, handler] of Object.entries(videoListeners)) {
-      videoEl.addEventListener(event, handler);
+    for (const el of list) {
+      for (const [event, handler] of Object.entries(guardedListeners)) {
+        el.addEventListener(event, handler);
+      }
     }
-    update({ paused: true });
+    update({ paused: true, videoSlot: 0 });
     if (playlist().length) {
       // Start where the map is, in whichever clip that falls in
       const { index, localTime } = clipAt(playlist(), videoTime ?? 0);
@@ -266,11 +332,15 @@ export const createPlayer = (getMap) => {
     }
   };
 
+  /** One <video> element, or null to detach. See setVideoElements. */
+  const setVideoElement = (element) => setVideoElements(element ? [element] : null);
+
   // Lets go of the loaded videos' object URLs
   const releaseVideos = () => {
     if (videoEl && !videoEl.paused) videoEl.pause();
     for (const video of state.videos) revokeObjectUrl(video.url);
     pendingClip = null;
+    standbyClip = null;
     clipIndex = 0;
   };
 
@@ -633,6 +703,7 @@ export const createPlayer = (getMap) => {
     attachVideo,
     detachVideos,
     setVideoElement,
+    setVideoElements,
     refreshTerrain,
     togglePause,
     stop,

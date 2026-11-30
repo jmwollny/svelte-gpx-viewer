@@ -1,18 +1,25 @@
 <script>
-  // Plays the GoPro clips loaded with the route, one after another. The
-  // player decides which clip is in the <video> (it sets `src`), and once
-  // attached the video is the player's clock: the map follows it, and the
-  // app's playback controls operate it. If the browser can't play a clip,
-  // the map plays on its own.
+  // Plays the GoPro clips loaded with the route, one after another.
+  //
+  // Two <video> elements sit on top of each other: the visible one plays the
+  // current clip while the hidden one preloads the next, and the player
+  // swaps them when a clip ends, so there's no black frame between chapters.
+  // The player picks which clip goes in which element (it sets `src`), and
+  // says which is visible through routeStore.videoSlot. Once attached, the
+  // video is the player's clock: the map follows it, and the app's playback
+  // controls operate it. If the browser can't play a clip, the map plays on
+  // its own.
   import { onDestroy } from 'svelte';
   import { routeStore } from '../stores/routeStore.js';
 
   export let player;
 
-  let element = null;
+  let first = null;
+  let second = null;
   let failed = false;
 
   $: videos = $routeStore.videos;
+  $: slot = $routeStore.videoSlot;
   $: active = videos[$routeStore.activeVideo] ?? videos[0];
   // A string, so it only counts as changed when different clips are loaded
   // (the store updates many times a second during playback)
@@ -22,28 +29,43 @@
   const reset = () => (failed = false);
   $: playlistKey, reset();
 
-  // Hand the element to the player whenever it changes (including to null
+  // Hand the elements to the player whenever they change (including to null
   // when the videos go away)
-  $: player.setVideoElement(failed ? null : element);
+  $: player.setVideoElements(failed || !first || !second ? null : [first, second]);
 
   const onError = () => {
     failed = true;
   };
 
-  onDestroy(() => player.setVideoElement(null));
+  onDestroy(() => player.setVideoElements(null));
 </script>
 
 {#if videos.length}
   <div class="video-frame">
-    <!-- svelte-ignore a11y-media-has-caption -->
-    <video
-      bind:this={element}
-      controls
-      playsinline
-      preload="metadata"
-      data-testid="video"
-      on:error={onError}
-    />
+    <div class="stack">
+      <!-- svelte-ignore a11y-media-has-caption -->
+      <video
+        bind:this={first}
+        class:standby={slot !== 0}
+        aria-hidden={slot !== 0}
+        controls
+        playsinline
+        preload="auto"
+        data-testid={slot === 0 ? 'video' : 'video-standby'}
+        on:error={onError}
+      />
+      <!-- svelte-ignore a11y-media-has-caption -->
+      <video
+        bind:this={second}
+        class:standby={slot !== 1}
+        aria-hidden={slot !== 1}
+        controls
+        playsinline
+        preload="auto"
+        data-testid={slot === 1 ? 'video' : 'video-standby'}
+        on:error={onError}
+      />
+    </div>
     {#if videos.length > 1}
       <p class="clip">Clip {videos.indexOf(active) + 1} of {videos.length}: {active.name}</p>
     {/if}
@@ -62,12 +84,22 @@
     width: min(100%, 640px);
     flex: 0 0 auto;
   }
+  /* Both videos in the same grid cell, one on top of the other */
+  .stack {
+    display: grid;
+  }
   video {
+    grid-area: 1 / 1;
     display: block;
     width: 100%;
     aspect-ratio: 16 / 9;
     background: #000;
     border-radius: 8px;
+  }
+  /* The preloading video stays laid out (so it keeps loading) but unseen */
+  video.standby {
+    visibility: hidden;
+    pointer-events: none;
   }
   .clip {
     margin-top: 0.25rem;

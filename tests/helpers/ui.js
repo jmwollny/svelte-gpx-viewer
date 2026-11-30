@@ -18,6 +18,7 @@ export const createFakePlayer = () => ({
   resetView: vi.fn(),
   zoomBy: vi.fn(),
   toggleRealTime: vi.fn(),
+  setVideoElements: vi.fn(),
 });
 
 /** Puts a loaded ride into the store, as the player would. */

@@ -16,8 +16,9 @@ const clip = (name, offset = 0) => ({
 const showVideos = (...names) =>
   routeStore.update((s) => ({ ...s, videos: names.map((n, i) => clip(n, i * 60)), activeVideo: 0 }));
 const videoElement = () => screen.queryByTestId('video');
-const fakePlayer = () => ({ ...createFakePlayer(), setVideoElement: vi.fn() });
-const lastAttached = (player) => player.setVideoElement.mock.calls.at(-1)[0];
+const fakePlayer = () => createFakePlayer();
+const lastAttached = (player) => player.setVideoElements.mock.calls.at(-1)[0];
+const standbyElement = () => screen.queryByTestId('video-standby');
 
 const renderWith = async (...names) => {
   const player = fakePlayer();
@@ -39,7 +40,8 @@ describe('VideoPanel', () => {
     const player = await renderWith('GX010001.MP4');
     expect(videoElement().hasAttribute('controls')).toBe(true);
     expect(videoElement().hasAttribute('src')).toBe(false); // the player sets it
-    expect(lastAttached(player)).toBe(videoElement());
+    // Both elements: the visible one, and the one that preloads the next clip
+    expect(lastAttached(player)).toEqual([videoElement(), standbyElement()]);
   });
 
   it('says which clip is playing when there are several', async () => {
@@ -73,7 +75,29 @@ describe('VideoPanel', () => {
     showVideos('GX020001.MP4');
     await tick();
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(lastAttached(player)).toBe(videoElement());
+    expect(lastAttached(player)).toEqual([videoElement(), standbyElement()]);
+  });
+
+  it('shows whichever element the player says is visible, hiding the preloading one', async () => {
+    await renderWith('GX010001.MP4', 'GX020001.MP4');
+    const [first, second] = document.querySelectorAll('video');
+    expect(first.classList.contains('standby')).toBe(false);
+    expect(second.classList.contains('standby')).toBe(true);
+    expect(second.getAttribute('aria-hidden')).toBe('true');
+    expect(videoElement()).toBe(first);
+
+    routeStore.update((s) => ({ ...s, videoSlot: 1 })); // the player swapped them
+    await tick();
+    expect(first.classList.contains('standby')).toBe(true);
+    expect(second.classList.contains('standby')).toBe(false);
+    expect(videoElement()).toBe(second);
+  });
+
+  it('treats an error from the preloading element like any other', async () => {
+    const player = await renderWith('GX010001.MP4', 'GX020001.MP4');
+    await fireEvent.error(standbyElement());
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(lastAttached(player)).toBeNull();
   });
 
   it('lets go of the video when the clips go away', async () => {

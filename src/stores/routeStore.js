@@ -25,7 +25,8 @@ export const initialRouteState = () => ({
   // [{ url (object URL), name, syncedBy: 'gps' | 'camera-clock', duration (s),
   //    rideStart (epoch ms), offset (s on the combined timeline) }]
   videos: [],
-  activeVideo: 0 // index of the clip in the video element
+  activeVideo: 0, // index of the clip in the visible video element
+  videoSlot: 0 // which of VideoPanel's two stacked <video> elements is visible
 });
 
 export const routeStore = writable(initialRouteState());
