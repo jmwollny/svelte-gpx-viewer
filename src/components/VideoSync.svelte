@@ -39,6 +39,11 @@
   <p class="hint">Load a GPX file with timestamps to sync it to a video.</p>
 {:else if !$routeStore.realTime}
   <p class="hint">Turn on Real-time to sync the map to video time.</p>
+{:else if $routeStore.video}
+  <p class="hint">
+    Synced to {$routeStore.video.name} automatically, from the GPS clock it recorded. Only
+    change the sync points below if something looks off.
+  </p>
 {:else}
   <p class="hint">
     Each sync point sets the ride clock shown at a video time, until the next point.

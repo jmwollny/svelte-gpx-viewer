@@ -43,6 +43,14 @@ describe('VideoSync', () => {
     expect(screen.getByRole('button', { name: 'Add sync point' }).disabled).toBe(true);
   });
 
+  it('says a GoPro video is synced automatically, but still allows adjusting', () => {
+    setLoadedRide();
+    routeStore.update((s) => ({ ...s, video: { url: 'blob:x', name: 'GX010001.MP4' } }));
+    render(VideoSync, { player: createFakePlayer() });
+    expect(screen.getByText(/Synced to GX010001\.MP4 automatically/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add sync point' }).disabled).toBe(false);
+  });
+
   it('shows the video timecode and ride clock', () => {
     setup();
     expect(screen.getByText('0:02:10.0')).toBeTruthy();

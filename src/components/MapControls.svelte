@@ -19,6 +19,7 @@
   let realTime;
   let loaded;
   let hasTimes;
+  let hasVideo;
   let files = [];
 
   routeStore.subscribe(state => {
@@ -26,6 +27,7 @@
     realTime = state.realTime;
     loaded = state.coords.length > 0;
     hasTimes = state.timestamps.length > 1;
+    hasVideo = state.video !== null;
   });
 
   // A GPX file, or a GoPro video (.MP4 / .LRV) to use the GPS it recorded
@@ -87,11 +89,12 @@
   <Button size="field" kind="ghost" icon={ZoomReset} iconDescription="Reset zoom" disabled={!loaded} on:click={player.resetView} />
   <Button size="field" kind="ghost" icon={ZoomOutArea} iconDescription="Show overview" disabled={!loaded} on:click={() => player.setView(OVERVIEW)} />
   <div class="realtime">
-    <!-- Real-time needs timestamps, so it is also off for files without them -->
+    <!-- Real-time needs timestamps, so it is off for files without them. With a
+         video loaded the video is the clock, so it stays on. -->
     <Checkbox
       bind:checked={realTime}
       labelText="Real-time"
-      disabled={!hasTimes}
+      disabled={!hasTimes || hasVideo}
       on:change={() => player.toggleRealTime(realTime)}
     />
   </div>

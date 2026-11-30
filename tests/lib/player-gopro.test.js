@@ -5,6 +5,7 @@ import { createPlayer } from '../../src/lib/player.js';
 import { routeStore } from '../../src/stores/routeStore.js';
 import { fileBaseName, gpmfToRoute, readGoproRoute } from '../../src/lib/gopro.js';
 import { createFakeMap, installFrameClock } from '../helpers/browser.js';
+import { syncPointsFromVideo } from '../../src/lib/sync.js';
 import { fixtureFile, readFixture } from '../helpers/files.js';
 import { gpxFile, makeRide } from '../helpers/gpx.js';
 
@@ -42,8 +43,14 @@ describe('loading a GoPro video', () => {
     expect(s.coords.length).toBeGreaterThan(50);
     expect(s.coords[0][1]).toBeCloseTo(42.3426, 3); // lat
     expect(s.timestamps).toHaveLength(s.coords.length);
-    expect(s.syncPoints).toEqual([{ videoTime: 0, rideTime: s.timestamps[0], rate: 1 }]);
     expect(map.line()).toEqual([s.coords[0]]);
+  });
+
+  it('syncs the route to its own video from the GPS times, not the ride start', async () => {
+    useLockedTelemetry();
+    await player.loadFile(fixtureFile('gopro/hero8-no-fix.mp4', 'GX010001.MP4'));
+    const expected = await gpmfToRoute({ rawData: readFixture('gopro/hero7-fix.raw') }, 'x');
+    expect(route().syncPoints).toEqual(syncPointsFromVideo(expected.points));
   });
 
   it('takes speed straight from the camera’s GPS', async () => {

@@ -12,6 +12,7 @@
   import RideStats from './components/RideStats.svelte';
   import RouteSlider from './components/RouteSlider.svelte';
   import Shortcuts from './components/Shortcuts.svelte';
+  import VideoPanel from './components/VideoPanel.svelte';
   import VideoSync from './components/VideoSync.svelte';
 
   let theme = 'white'; // "white" | "g10" | "g80" | "g90" | "g100"
@@ -49,9 +50,15 @@
     </PanelSection>
   </div>
   <div class="right-panel">
-    <MapView bind:map fill={$overlayStore}>
-      <RideStats />
-    </MapView>
+    <!-- Hidden, not removed, in overlay mode: the video keeps driving the map -->
+    <div class="video-slot" data-testid="video-slot">
+      <VideoPanel {player} />
+    </div>
+    <div class="map-slot">
+      <MapView bind:map fill={$overlayStore}>
+        <RideStats />
+      </MapView>
+    </div>
   </div>
 </div>
 
@@ -79,20 +86,39 @@
     overflow-wrap: anywhere;
   }
 
+  /* The video (when there is one) above the map */
   .right-panel {
     flex: 1;
     min-width: 0;
     display: flex;
-    justify-content: center;
+    flex-direction: column;
     align-items: center;
+    gap: 1rem;
   }
 
-  /* Overlay mode: no controls, no padding, the map fills the window */
+  .video-slot {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+  }
+
+  .video-slot:empty {
+    display: none;
+  }
+
+  .map-slot {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+  }
+
+  /* Overlay mode: no controls or video, no padding, the map fills the window */
   #main.overlay {
     padding: 0;
     gap: 0;
   }
-  #main.overlay .left-panel {
+  #main.overlay .left-panel,
+  #main.overlay .video-slot {
     display: none;
   }
 </style>

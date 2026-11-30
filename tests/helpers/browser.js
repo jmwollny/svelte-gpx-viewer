@@ -27,6 +27,49 @@ export const createFakeMap = () => {
 };
 
 /**
+ * A stand-in for a <video> element: play(), pause() and the currentTime
+ * setter fire the same events a real one does ('play', 'pause', 'seeked').
+ * `advance(seconds)` moves the playhead as playback would (no event), and
+ * `end()` fires 'ended'.
+ */
+export const createFakeVideo = ({ duration = 600 } = {}) => {
+  const video = new EventTarget();
+  let time = 0;
+  Object.assign(video, {
+    paused: true,
+    duration,
+    play: vi.fn(() => {
+      if (video.paused) {
+        video.paused = false;
+        video.dispatchEvent(new Event('play'));
+      }
+      return Promise.resolve();
+    }),
+    pause: vi.fn(() => {
+      if (!video.paused) {
+        video.paused = true;
+        video.dispatchEvent(new Event('pause'));
+      }
+    }),
+    advance(seconds) {
+      time += seconds;
+    },
+    end() {
+      video.paused = true;
+      video.dispatchEvent(new Event('ended'));
+    },
+  });
+  Object.defineProperty(video, 'currentTime', {
+    get: () => time,
+    set: (value) => {
+      time = value;
+      video.dispatchEvent(new Event('seeked'));
+    },
+  });
+  return video;
+};
+
+/**
  * Replaces requestAnimationFrame and performance.now with a clock the test
  * advances by hand, so playback is deterministic.
  */

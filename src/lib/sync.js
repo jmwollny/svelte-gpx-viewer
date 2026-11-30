@@ -22,6 +22,22 @@ export const parseRate = (value) => (Number.isFinite(value) && value > 0 ? value
 export const defaultSyncPoints = (rideStart) => [{ videoTime: 0, rideTime: rideStart, rate: 1 }];
 
 /**
+ * Sync for a video whose route came from its own GPS (a GoPro clip): each
+ * point knows both its time in the video and its GPS time, so the offset
+ * between the two clocks is measured, not guessed. Uses the median so a
+ * few odd samples can't skew it. GPS and camera clocks drift by well under
+ * a millisecond over a chapter, so the rate is 1.
+ * @param {{ time: number, videoTime: number }[]} points
+ */
+export const syncPointsFromVideo = (points) => {
+  const offsets = points.map((p) => p.time - p.videoTime * 1000).sort((a, b) => a - b);
+  const middle = Math.floor(offsets.length / 2);
+  const median =
+    offsets.length % 2 ? offsets[middle] : (offsets[middle - 1] + offsets[middle]) / 2;
+  return [{ videoTime: 0, rideTime: Math.round(median), rate: 1 }];
+};
+
+/**
  * Checks and sorts sync points (by video time). Returns a clean copy, or null
  * if the list is empty or any point is malformed.
  * @param {unknown} points

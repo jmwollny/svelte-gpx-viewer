@@ -19,6 +19,7 @@ import {
   defaultSyncPoints,
   normalizeSyncPoints,
   rideTimeAtVideoTime,
+  syncPointsFromVideo,
   videoEndTime,
   videoTimeAtRideTime,
 } from './sync.js';
@@ -26,6 +27,23 @@ import { loadSyncPoints, loadTimeZone, saveSyncPoints, saveTimeZone } from './sy
 import { browserTimeZone, isValidTimeZone } from './timezone.js';
 import { createRouteLayer } from './routeLayer.js';
 import { STEP_DURATION, defaultView, easeCamera, followCamera, resetCamera } from './camera.js';
+
+// A URL the page can play a local file from, without reading it into memory.
+// Null where that isn't possible; the route still loads, just with no video.
+const objectUrl = (file) => {
+  try {
+    return URL.createObjectURL(file);
+  } catch {
+    return null;
+  }
+};
+const revokeObjectUrl = (url) => {
+  try {
+    URL.revokeObjectURL(url);
+  } catch {
+    // nothing to release
+  }
+};
 
 /**
  * @param {() => import('mapbox-gl').Map | undefined} getMap the map, once MapView has created it
@@ -115,6 +133,89 @@ export const createPlayer = (getMap) => {
     return rideTime;
   };
 
+  // ---- Video clock ----------------------------------------------------------
+  // When a GoPro video is loaded and playing in the page, it is the clock:
+  // the map follows its currentTime, and the player's actions (Play, Restart,
+  // the slider, go-to-time, keyboard shortcuts) operate the video.
+
+  let videoEl = null; // the <video> element, once VideoPanel has attached it
+  const usingVideo = () => videoEl !== null && hasRoute() && canSync();
+
+  // Shows the map at the video's current time
+  const followVideo = () => {
+    if (!usingVideo()) return;
+    videoTime = videoEl.currentTime;
+    renderVideoTime();
+  };
+
+  const startVideoLoop = () => {
+    stopLoop();
+    const tick = () => {
+      followVideo();
+      if (!videoEl || videoEl.paused) {
+        animation = null;
+        mode = null;
+        return;
+      }
+      animation = requestAnimationFrame(tick);
+    };
+    mode = 'video';
+    animation = requestAnimationFrame(tick);
+  };
+
+  const onVideoStopped = () => {
+    stopLoop();
+    update({ paused: true });
+    followVideo();
+  };
+
+  const videoListeners = {
+    play: () => {
+      update({ paused: false });
+      startVideoLoop();
+    },
+    pause: onVideoStopped,
+    ended: onVideoStopped,
+    seeked: followVideo,
+    loadedmetadata: followVideo,
+  };
+
+  // Moves the video (and so the map) to `seconds`
+  const seekVideoElement = (seconds) => {
+    const duration = Number.isFinite(videoEl.duration) ? videoEl.duration : Infinity;
+    videoEl.currentTime = Math.min(Math.max(seconds, 0), duration);
+    followVideo(); // straight away, rather than waiting for 'seeked'
+  };
+
+  const playVideo = () => {
+    const playing = videoEl.play();
+    // Browsers may refuse to start playback; the video's own controls still work
+    if (playing && typeof playing.catch === 'function') playing.catch(() => {});
+  };
+
+  /**
+   * Attaches the <video> to drive the map, or detaches it with null (for
+   * example when the browser can't play it). VideoPanel calls this.
+   * @param {HTMLVideoElement | null} element
+   */
+  const setVideoElement = (element) => {
+    if (element === videoEl) return;
+    if (videoEl) {
+      for (const [event, handler] of Object.entries(videoListeners)) {
+        videoEl.removeEventListener(event, handler);
+      }
+      if (mode === 'video') finish();
+    }
+    videoEl = element;
+    if (!videoEl) return;
+    for (const [event, handler] of Object.entries(videoListeners)) {
+      videoEl.addEventListener(event, handler);
+    }
+    update({ paused: videoEl.paused });
+    followVideo();
+    if (!videoEl.paused) startVideoLoop();
+  };
+
   const startRealTime = () => {
     // Resume from the exact moment we paused, unless the map moved since.
     videoTime = syncedVideoTime();
@@ -160,6 +261,10 @@ export const createPlayer = (getMap) => {
   };
 
   const start = () => {
+    if (usingVideo()) {
+      playVideo(); // its 'play' event starts the map following
+      return;
+    }
     stopLoop();
     if (!hasRoute()) {
       update({ paused: true });
@@ -174,6 +279,10 @@ export const createPlayer = (getMap) => {
   };
 
   const stop = () => {
+    if (usingVideo()) {
+      videoEl.pause();
+      return;
+    }
     if (state.paused) return;
     const wasRealTime = mode === 'realtime';
     finish();
@@ -184,9 +293,17 @@ export const createPlayer = (getMap) => {
     easeCamera(getMap(), lngLat, state);
   };
 
-  const togglePause = () => (state.paused ? start() : stop());
+  const togglePause = () => {
+    if (usingVideo()) return videoEl.paused ? playVideo() : videoEl.pause();
+    return state.paused ? start() : stop();
+  };
 
   const restart = () => {
+    if (usingVideo()) {
+      seekVideoElement(0);
+      playVideo();
+      return;
+    }
     // Reset before starting. Real-time mode restarts at video 0:00, which may
     // be before or after the first point, depending on the sync points.
     stopLoop();
@@ -204,7 +321,9 @@ export const createPlayer = (getMap) => {
   // Called by the slider once it has set `position`.
   const seek = () => {
     if (!hasRoute()) return;
-    if (state.realTime && canSync()) {
+    if (usingVideo()) {
+      seekVideoElement(videoTimeAtRideTime(state.timestamps[state.position], state.syncPoints));
+    } else if (state.realTime && canSync()) {
       videoTime = videoTimeAtRideTime(state.timestamps[state.position], state.syncPoints);
       renderVideoTime();
     } else {
@@ -224,6 +343,10 @@ export const createPlayer = (getMap) => {
 
   const seekVideoTime = (seconds) => {
     if (!canSync() || !Number.isFinite(seconds)) return;
+    if (usingVideo()) {
+      seekVideoElement(seconds);
+      return;
+    }
     videoTime = seconds;
     renderVideoTime();
   };
@@ -236,7 +359,13 @@ export const createPlayer = (getMap) => {
   const setSyncPoints = (points, jumpTo = null) => {
     const clean = normalizeSyncPoints(points);
     if (!canSync() || !clean) return false;
-    videoTime = jumpTo ?? syncedVideoTime();
+    if (usingVideo()) {
+      // The video is the clock: jump it, or keep it where it is
+      if (jumpTo !== null) videoEl.currentTime = jumpTo;
+      videoTime = videoEl.currentTime;
+    } else {
+      videoTime = jumpTo ?? syncedVideoTime();
+    }
     update({ syncPoints: clean });
     saveSyncPoints(state.timestamps, clean);
     if (state.realTime) renderVideoTime();
@@ -255,6 +384,8 @@ export const createPlayer = (getMap) => {
   const resetView = () => setView(defaultView(state.realTime));
 
   const toggleRealTime = (value) => {
+    // A playing video is the clock, so real-time stays on
+    if (!value && usingVideo()) return;
     setView({ realTime: value, ...defaultView(value) });
     if (!state.paused && animation !== null) {
       // Restart in the new mode (store updates apply synchronously)
@@ -272,15 +403,20 @@ export const createPlayer = (getMap) => {
   // track the camera recorded. Throws an Error with a message for the user if
   // the file can't be used, leaving the current route as it was.
   const loadFile = async (file) => {
-    const route = isGoproVideo(file.name)
-      ? await readGoproRoute(file)
-      : parseGpx(await file.text());
+    const fromVideo = isGoproVideo(file.name);
+    const route = fromVideo ? await readGoproRoute(file) : parseGpx(await file.text());
     if (route.points.length === 0) {
       throw new Error('no track points found');
     }
     if (route.droppedPoints > 0) {
       console.warn(`Dropped ${route.droppedPoints} points with no usable time or GPS fix`);
     }
+
+    // Let go of the previous video before anything else changes
+    setVideoElement(null);
+    if (state.video) revokeObjectUrl(state.video.url);
+    const url = fromVideo ? objectUrl(file) : null;
+    const video = url ? { url, name: file.name } : null;
 
     finish();
     videoTime = null;
@@ -298,23 +434,33 @@ export const createPlayer = (getMap) => {
       longLat: coords[0],
       realTime: route.hasTimes,
       ...defaultView(route.hasTimes),
-      // Reuse sync points saved for this ride, else start video 0:00 at the ride start
+      // Reuse sync points saved for this ride. Otherwise a GoPro route is
+      // synced to its own video, and a GPX ride starts video 0:00 at its start.
       syncPoints: route.hasTimes
-        ? loadSyncPoints(timestamps) || defaultSyncPoints(timestamps[0])
+        ? loadSyncPoints(timestamps) ||
+          (fromVideo ? syncPointsFromVideo(route.points) : defaultSyncPoints(timestamps[0]))
         : [],
       // The ride's saved time zone, else the browser's
       timeZone: (route.hasTimes && loadTimeZone(timestamps)) || browserTimeZone(),
+      video,
     });
     layer.setRoute(coords);
     resetCamera(getMap(), coords[0], state);
     // The terrain under the new start may not have loaded yet; MapView's
     // 'idle' event calls refreshTerrain once it has.
     refreshTerrain();
-    start();
+    if (video) {
+      // Wait for the video: show the map at video 0:00 until it plays
+      videoTime = 0;
+      renderVideoTime();
+    } else {
+      start();
+    }
   };
 
   return {
     loadFile,
+    setVideoElement,
     refreshTerrain,
     togglePause,
     stop,

@@ -40,6 +40,15 @@ describe('MapControls', () => {
     expect(screen.getByLabelText('Real-time').disabled).toBe(true);
   });
 
+  it('locks Real-time on while a video is the clock', async () => {
+    render(MapControls, { player: createFakePlayer() });
+    setLoadedRide();
+    routeStore.update((s) => ({ ...s, video: { url: 'blob:x', name: 'GX010001.MP4' } }));
+    await tick();
+    expect(screen.getByLabelText('Real-time').checked).toBe(true);
+    expect(screen.getByLabelText('Real-time').disabled).toBe(true);
+  });
+
   it('shows Play when paused and Pause when playing', async () => {
     render(MapControls, { player: createFakePlayer() });
     setLoadedRide();

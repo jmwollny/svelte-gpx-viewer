@@ -3,6 +3,7 @@ import {
   defaultSyncPoints,
   normalizeSyncPoints,
   parseRate,
+  syncPointsFromVideo,
   rideTimeAtVideoTime,
   segmentAtVideoTime,
   videoEndTime,
@@ -110,6 +111,36 @@ describe('normalizeSyncPoints', () => {
     expect(normalizeSyncPoints([{ videoTime: 1, rideTime: 2, rate: 3, extra: 'x' }])).toEqual([
       { videoTime: 1, rideTime: 2, rate: 3 },
     ]);
+  });
+});
+
+describe('syncPointsFromVideo', () => {
+  // GPS time and video time for points 0.2 s apart, first fix 12 s into the video
+  const points = Array.from({ length: 50 }, (_, i) => ({
+    videoTime: 12 + i * 0.2,
+    time: R0 + i * 200,
+  }));
+
+  it('puts video 0:00 at the GPS time that matches it', () => {
+    expect(syncPointsFromVideo(points)).toEqual([{ videoTime: 0, rideTime: R0 - 12000, rate: 1 }]);
+  });
+
+  it('ignores a few samples with odd times', () => {
+    const noisy = points.map((p, i) => (i % 10 === 0 ? { ...p, time: p.time + 60000 } : p));
+    expect(syncPointsFromVideo(noisy)[0].rideTime).toBe(R0 - 12000);
+  });
+
+  it('maps every point back onto itself', () => {
+    const sync = syncPointsFromVideo(points);
+    for (const p of points) expect(rideTimeAtVideoTime(p.videoTime, sync)).toBe(p.time);
+  });
+
+  it('takes the middle of an even number of offsets', () => {
+    const two = [
+      { videoTime: 0, time: 1000 },
+      { videoTime: 0, time: 3000 },
+    ];
+    expect(syncPointsFromVideo(two)[0].rideTime).toBe(2000);
   });
 });
 
