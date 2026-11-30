@@ -175,6 +175,29 @@ export const gpsSamplesToPoints = (samples, key, { minFix = 2, maxPrecision = 50
 };
 
 /**
+ * Why a clip's GPS gave no route, counting the readings, for the user.
+ * @param {object[]} samples the GPS samples from gopro-telemetry
+ * @param {'GPS5' | 'GPS9'} key
+ * @param {number} dropped how many gpsSamplesToPoints dropped
+ * @param {{ minFix?: number }} [options]
+ */
+export const noRouteMessage = (samples, key, dropped, { minFix = 2 } = {}) => {
+  const total = samples.length;
+  const withFix = samples.filter((s) => fixOf(s, key) >= minFix).length;
+  if (withFix === 0) {
+    return (
+      `the GPS never got a fix (0 of ${total} readings), so there's no route. ` +
+      'Record outdoors with GPS switched on, and give it time to lock'
+    );
+  }
+  const usable = total - dropped;
+  return (
+    `only ${usable} of ${total} GPS readings were usable (${withFix} had a fix, but the rest ` +
+    "were too imprecise), so there's no route"
+  );
+};
+
+/**
  * Decodes GPMF telemetry into a route.
  * @param {{ rawData: Uint8Array, timing?: object }} gpmf from extractGpmf()
  * @param {string} name for the route
@@ -189,9 +212,10 @@ export const gpmfToRoute = async (gpmf, name, options) => {
   const device = Object.values(telemetry).find((d) => d.streams?.GPS5 || d.streams?.GPS9);
   if (!device) throw new Error('this camera did not record GPS');
   const key = device.streams.GPS9 ? 'GPS9' : 'GPS5';
-  const { points, dropped } = gpsSamplesToPoints(device.streams[key].samples, key, options);
+  const samples = device.streams[key].samples;
+  const { points, dropped } = gpsSamplesToPoints(samples, key, options);
   if (points.length < 2) {
-    throw new Error('the GPS had no fix in this video, so there is no route');
+    throw new Error(noRouteMessage(samples, key, dropped, options));
   }
   return {
     name,

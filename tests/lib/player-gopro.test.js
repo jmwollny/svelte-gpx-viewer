@@ -72,7 +72,7 @@ describe('loading a GoPro video', () => {
     await player.loadFile(gpxFile('ride.gpx', makeRide({ count: 10 }).text));
     const before = route();
     await expect(player.loadFile(fixtureFile('gopro/hero8-no-fix.mp4', 'GX010002.MP4'))).rejects.toThrow(
-      'the GPS had no fix in this video'
+      /the GPS never got a fix \(0 of \d+ readings\)/
     );
     expect(route()).toBe(before);
   });

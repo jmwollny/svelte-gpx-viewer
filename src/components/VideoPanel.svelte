@@ -81,7 +81,8 @@
 
 <style>
   .video-frame {
-    width: min(100%, 640px);
+    /* The same width as the map below it (see App.svelte) */
+    width: var(--media-width, min(100%, 640px));
     flex: 0 0 auto;
   }
   /* Both videos in the same grid cell, one on top of the other */

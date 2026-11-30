@@ -8,6 +8,7 @@ import {
   gpsSamplesToPoints,
   isGoproVideo,
   mergeGoproRoutes,
+  noRouteMessage,
   readGoproRoute,
   readGoproSync,
 } from '../../src/lib/gopro.js';
@@ -107,7 +108,7 @@ describe('gpmfToRoute', () => {
 
   it('refuses a clip whose GPS never got a fix', async () => {
     await expect(readGoproRoute(fixtureFile('gopro/hero8-no-fix.mp4'))).rejects.toThrow(
-      'the GPS had no fix in this video'
+      /the GPS never got a fix \(0 of \d+ readings\)/
     );
   });
 
@@ -225,5 +226,29 @@ describe('mergeGoproRoutes', () => {
 
   it('keeps a single route’s name', () => {
     expect(mergeGoproRoutes([r('GX010001', [1, 2])]).name).toBe('GX010001');
+  });
+});
+
+describe('noRouteMessage', () => {
+  const s = (fix, precision) => ({ value: [51, 0, 0, 0, 0], fix, precision });
+
+  it('says when the GPS never got a fix, counting the readings, and how to fix it', () => {
+    const samples = Array.from({ length: 231 }, () => s(0, 9999));
+    expect(noRouteMessage(samples, 'GPS5', 231)).toBe(
+      "the GPS never got a fix (0 of 231 readings), so there's no route. " +
+        'Record outdoors with GPS switched on, and give it time to lock'
+    );
+  });
+
+  it('says when readings had a fix but were too imprecise', () => {
+    const samples = [s(3, 120), ...Array.from({ length: 39 }, () => s(3, 900)), ...Array.from({ length: 60 }, () => s(0, 9999))];
+    expect(noRouteMessage(samples, 'GPS5', 99)).toBe(
+      "only 1 of 100 GPS readings were usable (40 had a fix, but the rest were too imprecise), so there's no route"
+    );
+  });
+
+  it('reads the fix from GPS9 samples (HERO11 and later)', () => {
+    const samples = [{ value: [51, 0, 0, 0, 0, 0, 0, 9.99, 0] }];
+    expect(noRouteMessage(samples, 'GPS9', 1)).toMatch(/never got a fix \(0 of 1 readings\)/);
   });
 });

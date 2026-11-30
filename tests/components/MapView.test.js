@@ -46,6 +46,17 @@ describe('MapView', () => {
     vi.unstubAllEnvs();
   });
 
+  it('becomes a 16:9 box matching the video above it, and resizes the map', async () => {
+    const { component } = await renderMapView();
+    expect(screen.getByTestId('map').classList.contains('wide')).toBe(false);
+    mapbox.resize.mockClear();
+    component.$set({ wide: true });
+    await tick();
+    await tick();
+    expect(screen.getByTestId('map').classList.contains('wide')).toBe(true);
+    expect(mapbox.resize).toHaveBeenCalled();
+  });
+
   it('fills the window and resizes the map when asked', async () => {
     const { component } = await renderMapView();
     mapbox.resize.mockClear();

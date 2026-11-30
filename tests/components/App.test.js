@@ -61,6 +61,25 @@ describe('App before a file is loaded', () => {
   });
 });
 
+describe('with GoPro video', () => {
+  it('makes the map the same 16:9 box as the video, and back to a square without', async () => {
+    await loadRide();
+    const rightPanel = () => screen.getByTestId('video-slot').parentElement;
+    expect(screen.getByTestId('map').classList.contains('wide')).toBe(false);
+    expect(rightPanel().classList.contains('with-video')).toBe(false);
+    routeStore.update((s) => ({
+      ...s,
+      videos: [{ url: 'blob:x', name: 'GX010001.MP4', syncedBy: 'gps', duration: 30, rideStart: 0, offset: 0 }],
+    }));
+    await tick();
+    expect(screen.getByTestId('map').classList.contains('wide')).toBe(true);
+    expect(rightPanel().classList.contains('with-video')).toBe(true);
+    routeStore.update((s) => ({ ...s, videos: [] }));
+    await tick();
+    expect(screen.getByTestId('map').classList.contains('wide')).toBe(false);
+  });
+});
+
 describe('speed and elevation on the map', () => {
   beforeEach(() => loadRide());
 

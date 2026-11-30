@@ -49,13 +49,13 @@
       {/key}
     </PanelSection>
   </div>
-  <div class="right-panel">
+  <div class="right-panel" class:with-video={$routeStore.videos.length > 0}>
     <!-- Hidden, not removed, in overlay mode: the video keeps driving the map -->
     <div class="video-slot" data-testid="video-slot">
       <VideoPanel {player} />
     </div>
     <div class="map-slot">
-      <MapView bind:map fill={$overlayStore}>
+      <MapView bind:map fill={$overlayStore} wide={$routeStore.videos.length > 0}>
         <RideStats />
       </MapView>
     </div>
@@ -86,7 +86,20 @@
     overflow-wrap: anywhere;
   }
 
-  /* The video (when there is one) above the map */
+  /*
+    With a video, the video and the map are the same 16:9 box, one above the
+    other. --media-width is the width of both: at most 640 px, and small
+    enough for the two (plus the gap and the clip label) to fit the window.
+  */
+  .right-panel.with-video {
+    --media-width: min(100%, 640px, calc((100vh - 7rem) * 8 / 9));
+    justify-content: center;
+  }
+
+  .right-panel.with-video .map-slot {
+    flex: 0 0 auto;
+  }
+
   .right-panel {
     flex: 1;
     min-width: 0;

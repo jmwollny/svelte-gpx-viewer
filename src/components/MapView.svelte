@@ -8,6 +8,11 @@
   export let map;
   /** Fill the whole window (overlay mode) instead of the framed square */
   export let fill = false;
+  /**
+   * Match a video shown above the map: 16:9, the width set by the
+   * --media-width CSS variable (see App.svelte), instead of a square
+   */
+  export let wide = false;
 
   let mapContainer;
 
@@ -17,7 +22,7 @@
     await tick();
     if (map) map.resize();
   };
-  $: fill, resizeAfterLayout();
+  $: fill, wide, resizeAfterLayout();
 
   onMount(() => {
     if (!MAPBOX_TOKEN) return;
@@ -118,7 +123,7 @@
   frame rather than inside .map.
 -->
 <div class="map-wrap">
-  <div class="frame" class:fill data-testid="map">
+  <div class="frame" class:wide class:fill data-testid="map">
     <div class="map" bind:this={mapContainer} />
     {#if !MAPBOX_TOKEN}
       <p class="no-token">
@@ -149,6 +154,14 @@
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
   }
 
+  /* The same 16:9 box as the video above it */
+  .frame.wide {
+    width: var(--media-width, min(100%, 640px));
+    height: auto;
+    aspect-ratio: 16 / 9;
+  }
+
+  /* After .wide, so overlay mode wins */
   .frame.fill {
     width: 100vw;
     height: 100vh;
