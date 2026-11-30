@@ -2,26 +2,6 @@
 // timestamp. Stops and auto-pause gaps are kept, so the marker stays where you
 // actually were at that time.
 
-// Video sync: video 0:00 shows the ride `offset` seconds after `rideStart`,
-// and each second of video covers `rate` seconds of ride (2 = footage sped up
-// 2x in the edit).
-
-/**
- * Ride time (epoch ms, rounded to the ms) shown `videoTime` seconds into the video.
- * @param {number} videoTime seconds
- * @param {{ rideStart: number, offset: number, rate: number }} sync
- */
-export const rideTimeAtVideoTime = (videoTime, { rideStart, offset, rate }) =>
-  Math.round(rideStart + (offset + videoTime * rate) * 1000);
-
-/**
- * Video time (seconds) at which ride time `rideTime` (epoch ms) is shown.
- * @param {number} rideTime
- * @param {{ rideStart: number, offset: number, rate: number }} sync
- */
-export const videoTimeAtRideTime = (rideTime, { rideStart, offset, rate }) =>
-  ((rideTime - rideStart) / 1000 - offset) / rate;
-
 /**
  * Index of the last point recorded at or before `t`, clamped to the route.
  * @param {number[]} times non-decreasing timestamps (ms)

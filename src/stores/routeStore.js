@@ -17,6 +17,7 @@ export const routeStore = writable({
   files: [],
   realTime: false,
   name: null, // route name from the GPX file
-  syncOffset: 0, // seconds after the first timestamp that video 0:00 shows
-  playbackRate: 1 // ride seconds per video second
+  // Video sync points, sorted by videoTime: [{ videoTime (s), rideTime (epoch ms), rate }]
+  // See src/lib/sync.js
+  syncPoints: []
 });

@@ -8,12 +8,14 @@
   import ProgressInfo from './components/ProgressInfo.svelte';
   import RouteSlider from './components/RouteSlider.svelte';
   import { parseGpx } from './lib/gpx.js';
+  import { indexAtTime, positionAtTime } from './lib/timeline.js';
   import {
-    indexAtTime,
-    positionAtTime,
+    defaultSyncPoints,
+    normalizeSyncPoints,
     rideTimeAtVideoTime,
+    videoEndTime,
     videoTimeAtRideTime,
-  } from './lib/timeline.js';
+  } from './lib/sync.js';
   import { clockStore } from './stores/clockStore.js';
   import VideoSync from './components/VideoSync.svelte';
 
@@ -40,12 +42,27 @@
   const routeCoordinates = () => state.trackpoints.features[0].geometry.coordinates[0];
   const routeInProgress = () => state.trackpointsInProgress.features[0].geometry.coordinates[0];
 
-  const canSync = () => state.timestamps.length > 1;
-  const sync = () => ({
-    rideStart: state.timestamps[0],
-    offset: state.syncOffset,
-    rate: state.playbackRate,
-  });
+  const canSync = () => state.timestamps.length > 1 && state.syncPoints.length > 0;
+  const sync = () => state.syncPoints;
+  const rideEnd = () => state.timestamps[state.timestamps.length - 1];
+
+  // Sync points are saved in the browser per ride, so a reload keeps them.
+  const syncStorageKey = (timestamps) =>
+    `gpx-viewer:sync:${timestamps[0]}:${timestamps.length}`;
+  const loadSyncPoints = (timestamps) => {
+    try {
+      return normalizeSyncPoints(JSON.parse(localStorage.getItem(syncStorageKey(timestamps))));
+    } catch {
+      return null;
+    }
+  };
+  const saveSyncPoints = () => {
+    try {
+      localStorage.setItem(syncStorageKey(state.timestamps), JSON.stringify(state.syncPoints));
+    } catch {
+      // Storage full or disabled: sync points last until the page is reloaded
+    }
+  };
 
   // Video time for what the map shows now. Worked out again from the point
   // index if the map was moved some other way (step playback, mode switch).
@@ -141,13 +158,12 @@
   };
 
   // Real-time playback: the video clock advances with wall-clock time. The
-  // sync offset and playback rate turn it into a ride time, and the per-point
-  // timestamps decide where the marker is.
+  // sync points turn it into a ride time, and the per-point timestamps decide
+  // where the marker is.
   const startRealTime = () => {
-    const rideEnd = state.timestamps[state.timestamps.length - 1];
     // Resume from the exact moment we paused, unless the map moved since.
     videoTime = syncedVideoTime();
-    if (rideTimeAtVideoTime(videoTime, sync()) >= rideEnd) {
+    if (videoTime >= videoEndTime(sync(), rideEnd())) {
       // Pressing Play at the end starts again from video 0:00
       videoTime = 0;
     }
@@ -155,8 +171,9 @@
     const step = (now) => {
       videoTime += Math.max(0, now - lastFrame) / 1000;
       lastFrame = now;
-      const rideTime = renderVideoTime();
-      if (rideTime >= rideEnd) {
+      renderVideoTime();
+      // Sync points can change during playback, so check the end every frame
+      if (videoTime >= videoEndTime(sync(), rideEnd())) {
         stopLoop();
         routeStore.update(s => ({ ...s, paused: true }));
         return;
@@ -297,7 +314,7 @@
 
   const restart = () => {
     // Reset before starting. Real-time mode restarts at video 0:00, which may
-    // be before or after the first point, depending on the sync offset.
+    // be before or after the first point, depending on the sync points.
     stopLoop();
     clear();
     routeStore.update(s => ({ ...s, position: 0 }));
@@ -322,35 +339,23 @@
     }
   };
 
-  // Changes the sync offset and/or playback rate. The video time stays
-  // where it is and the map moves to match, so you can hold a frame of the
-  // footage still and nudge the map until it lines up.
-  const setSync = (changes) => {
-    if (!canSync()) {
-      return;
+  // Replaces the sync points. By default the video time stays where it is and
+  // the map moves to match, so you can hold a frame of the footage still and
+  // nudge the map until it lines up. Pass `jumpTo` (video seconds) to show a
+  // particular moment instead, e.g. a newly added cut.
+  // Returns false if the points are invalid.
+  const setSyncPoints = (points, jumpTo = null) => {
+    const clean = normalizeSyncPoints(points);
+    if (!canSync() || !clean) {
+      return false;
     }
-    if (changes.playbackRate !== undefined && !(changes.playbackRate > 0)) {
-      return;
-    }
-    if (changes.syncOffset !== undefined && !Number.isFinite(changes.syncOffset)) {
-      return;
-    }
-    videoTime = syncedVideoTime();
-    routeStore.update(s => ({ ...s, ...changes }));
+    videoTime = jumpTo ?? syncedVideoTime();
+    routeStore.update(s => ({ ...s, syncPoints: clean }));
+    saveSyncPoints();
     if (state.realTime) {
       renderVideoTime();
     }
-  };
-
-  // Makes the moment on the map now the start of the video (0:00).
-  const setVideoStartHere = () => {
-    if (!canSync()) {
-      return;
-    }
-    const rideTime = rideTimeAtVideoTime(syncedVideoTime(), sync());
-    routeStore.update(s => ({ ...s, syncOffset: (rideTime - s.timestamps[0]) / 1000 }));
-    videoTime = 0;
-    renderVideoTime();
+    return true;
   };
 
   const seekVideoTime = (seconds) => {
@@ -429,6 +434,7 @@
     // Start by showing just the first coordinate
     trackpointsInProgress.features[0].geometry.coordinates[0] = [coords[0]];
 
+    const timestamps = route.hasTimes ? route.points.map(p => p.time) : [];
     routeStore.update(s => ({
       ...s,
       position: 0,
@@ -437,11 +443,13 @@
       coordinateCount: coords.length,
       trackpoints,
       trackpointsInProgress,
-      timestamps: route.hasTimes ? route.points.map(p => p.time) : [],
+      timestamps,
       realTime: route.hasTimes,
       name: route.name || file.name,
-      // A new ride needs a new sync; the playback rate is kept.
-      syncOffset: 0,
+      // Reuse sync points saved for this ride, else start video 0:00 at the ride start
+      syncPoints: route.hasTimes
+        ? loadSyncPoints(timestamps) || defaultSyncPoints(timestamps[0])
+        : [],
     }));
     start();
   };
@@ -466,7 +474,7 @@
     </section>
     <section>
       <h2>Video sync</h2>
-      <VideoSync {setSync} {setVideoStartHere} {seekVideoTime} />
+      <VideoSync {setSyncPoints} {seekVideoTime} />
     </section>
     <section>
       <h2>Ride</h2>

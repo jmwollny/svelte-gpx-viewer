@@ -40,13 +40,17 @@ export const parseTimecode = (text) => {
 };
 
 /**
- * Epoch ms as a 24-hour local clock time, e.g. "10:41:05".
+ * Epoch ms as a 24-hour local clock time, e.g. "10:41:05". With `tenths`,
+ * adds tenths of a second when they are not zero ("10:41:05.3").
  * @param {number | null} ms
+ * @param {boolean} [tenths]
  */
-export const formatClock = (ms) => {
+export const formatClock = (ms, tenths = false) => {
   if (ms === null || !Number.isFinite(ms)) return '--:--:--';
   const d = new Date(ms);
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  const base = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  const t = Math.floor(d.getMilliseconds() / 100);
+  return tenths && t > 0 ? `${base}.${t}` : base;
 };
 
 /**
