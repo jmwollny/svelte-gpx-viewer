@@ -4,7 +4,7 @@ import { createPlayer } from '../../src/lib/player.js';
 import { routeStore } from '../../src/stores/routeStore.js';
 import { clockStore } from '../../src/stores/clockStore.js';
 import { indexAtTime } from '../../src/lib/timeline.js';
-import { DEFAULT_PITCH, DEFAULT_ZOOM, REALTIME_ZOOM } from '../../src/lib/camera.js';
+import { DEFAULT_PITCH, DEFAULT_ZOOM, REALTIME_ZOOM, defaultView } from '../../src/lib/camera.js';
 import { createFakeMap, installFrameClock } from '../helpers/browser.js';
 import { gpxFile, makeRide, makeUntimedRide } from '../helpers/gpx.js';
 
@@ -41,6 +41,16 @@ describe('loading a GPX file', () => {
     expect(s.speeds.every((v) => v === 5)).toBe(true); // from <speed> in the file
     expect(map.line()).toEqual([ride.coords[0]]);
     expect(map.marker()).toEqual(ride.coords[0]);
+  });
+
+  it('starts with the same view that Reset zoom returns to', async () => {
+    await load();
+    const loaded = { zoom: route().zoom, pitch: route().pitch };
+    expect(loaded).toEqual(defaultView(true));
+    player.zoomBy(-2);
+    player.setView({ pitch: 10 });
+    player.resetView();
+    expect({ zoom: route().zoom, pitch: route().pitch }).toEqual(loaded);
   });
 
   it('throws a readable error and leaves state alone for a bad file', async () => {
@@ -170,7 +180,15 @@ describe('step playback and the camera', () => {
   });
 
   it('switching real-time off sets the normal zoom', () => {
-    expect(route()).toMatchObject({ realTime: false, zoom: DEFAULT_ZOOM });
+    expect(route()).toMatchObject({ realTime: false, zoom: DEFAULT_ZOOM, pitch: DEFAULT_PITCH });
+  });
+
+  it('Reset zoom returns to the view the route started with', () => {
+    player.setView({ pitch: 0, zoom: 12 });
+    player.zoomBy(3);
+    player.resetView();
+    expect(route()).toMatchObject(defaultView(false));
+    expect(map.lastMove()).toMatchObject({ kind: 'ease', ...defaultView(false) });
   });
 
   it('draws one point per frame with an eased camera', () => {
@@ -225,6 +243,37 @@ describe('step playback and the camera', () => {
   });
 });
 
+describe('ride clock time zone', () => {
+  beforeEach(() => load());
+
+  it('defaults to the browser’s time zone', () => {
+    expect(route().timeZone).toBe('Europe/London');
+  });
+
+  it('changes the time zone without moving the map or the sync points', () => {
+    player.seekVideoTime(60);
+    const before = { clock: clock(), points: route().syncPoints, marker: map.marker() };
+    expect(player.setTimeZone('Europe/Paris')).toBe(true);
+    expect(route().timeZone).toBe('Europe/Paris');
+    expect(clock()).toEqual(before.clock);
+    expect(route().syncPoints).toEqual(before.points);
+    expect(map.marker()).toEqual(before.marker);
+  });
+
+  it('rejects an unknown time zone', () => {
+    expect(player.setTimeZone('Mars/Olympus')).toBe(false);
+    expect(route().timeZone).toBe('Europe/London');
+  });
+
+  it('is saved with the ride and restored when it is loaded again', async () => {
+    player.setTimeZone('America/New_York');
+    await load(makeRide({ count: 50, name: 'Other ride', start: ts[0] + 86400000 }).text);
+    expect(route().timeZone).toBe('Europe/London'); // a different ride starts fresh
+    await load();
+    expect(route().timeZone).toBe('America/New_York');
+  });
+});
+
 describe('with no route loaded', () => {
   it('ignores every action', () => {
     const noMap = createPlayer(() => undefined);
@@ -238,6 +287,8 @@ describe('with no route loaded', () => {
       noMap.seekVideoTime(5);
     }).not.toThrow();
     expect(noMap.setSyncPoints([{ videoTime: 0, rideTime: 0, rate: 1 }])).toBe(false);
+    expect(noMap.setTimeZone('Europe/Paris')).toBe(true); // nothing to save, but harmless
+    expect(localStorage.length).toBe(0);
     expect(route().paused).toBe(true);
     expect(route().pitch).toBe(DEFAULT_PITCH);
   });

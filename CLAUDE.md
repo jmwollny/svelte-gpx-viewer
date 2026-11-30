@@ -37,14 +37,15 @@ Components call actions on one `player` object, which `App.svelte` creates and p
   - `sync/SyncNudge`: ±1 s / ±0.1 s for the active point.
   - `sync/AddSyncPoint`: add form, with buttons for the current video time and map position.
   - `sync/GoToVideoTime`: jumps the video clock.
+  - `sync/TimeZonePicker`: searchable Carbon ComboBox for the ride clock's time zone. It needs an explicit `aria-label`, because Carbon 0.85 doesn't link `titleText` to the input.
 - `Shortcuts`: window keydown handler; renders nothing. `OverlayHint`: shows the overlay shortcuts briefly, then fades.
 - `PanelSection`: titled grey panel section.
 
 ### Logic (`src/lib/`)
 
-- `player.js`: `createPlayer(getMap)`, the playback engine. Actions: `loadGpxFile`, `togglePause`, `stop`, `restart`, `seek`, `seekVideoTime`, `setSyncPoints`, `setView`, `zoomBy`, `toggleRealTime`. It owns the animation loop and `videoTime`, and it is the only writer of `routeStore` and `clockStore`.
+- `player.js`: `createPlayer(getMap)`, the playback engine. Actions: `loadGpxFile`, `togglePause`, `stop`, `restart`, `seek`, `seekVideoTime`, `setSyncPoints`, `setTimeZone`, `setView`, `resetView`, `zoomBy`, `toggleRealTime`. It owns the animation loop and `videoTime`, and it is the only writer of `routeStore` and `clockStore`.
 - `routeLayer.js`: draws the ridden line (`drawTo(index)`, which extends or trims) and the marker. It is a no-op until MapView's sources exist.
-- `camera.js`: `easeCamera` (buttons, step playback), `followCamera` (every frame in real-time mode), `resetCamera` (new route; clears rotation), and the zoom/pitch presets.
+- `camera.js`: `easeCamera` (buttons, step playback), `followCamera` (every frame in real-time mode), `resetCamera` (new route; clears rotation), `OVERVIEW`, and `defaultView(realTime)`. `defaultView` is the one starting view (zoom 17 in real-time mode, else 15; pitch 60), used on load, by Reset zoom (`player.resetView`) and when Real-time is switched. Keep those three in step through it.
 - `gpx.js`: `parseGpx(text)` reads every `trkpt` (or `rtept` as a fallback) by element name. It returns `{ name, points: [{lon, lat, ele, time, speed}], hasTimes, droppedPoints }`. Times are epoch ms. When `hasTimes` is true, every point has a time and times never decrease.
 - `metrics.js`: `distanceBetween` (metres) and `pointSpeeds` (m/s). Speed comes from the file's `<speed>` if present (GPX 1.0); otherwise it is worked out from distance over time, ±2 points.
 - `timeline.js`: `indexAtTime` (binary search) and `positionAtTime` (interpolated `[lon, lat]`).
@@ -52,16 +53,17 @@ Components call actions on one `player` object, which `App.svelte` creates and p
   - Each point applies until the next one, so each cut in an edit is a new point. The first point also covers earlier video times, and the last never ends.
   - `rideTimeAtVideoTime` and `videoTimeAtRideTime`. The latter sends ride times that were cut out of the edit to the nearest cut.
   - `segmentAtVideoTime`, `videoEndTime`, `normalizeSyncPoints` (validates and sorts; null if bad), `defaultSyncPoints`, `parseRate`.
-- `syncStorage.js`: sync points in `localStorage`, under `gpx-viewer:sync:<first timestamp>:<point count>`.
-- `timecode.js`: `formatTimecode` / `parseTimecode` (video seconds), `formatClock`, and `clockTimeNearRide` (local "HH:MM[:SS]" to epoch ms, on the day nearest the ride).
+- `syncStorage.js`: per-ride settings in `localStorage`. Sync points are stored under `gpx-viewer:sync:<first timestamp>:<point count>` and the time zone under `gpx-viewer:tz:<same>`.
+- `timecode.js`: `formatTimecode` / `parseTimecode` (video seconds), `formatClock(ms, { tenths, timeZone })`, and `clockTimeNearRide(text, rideStart, rideEnd, timeZone)` ("HH:MM[:SS]" in that zone to epoch ms, on the day nearest the ride). The time zone defaults to the browser's.
+- `timezone.js`: Intl-based helpers: `browserTimeZone`, `isValidTimeZone`, `listTimeZones` (always includes UTC and the browser's zone), `zonedParts`, `zonedTimeToEpoch` (handles clock changes), and `timeZoneLabel` ("BST", "CEST"). Formatters are cached, since the clock is formatted every frame.
 - `shortcuts.js`: `shortcutFor(event, { overlay })`. O toggles overlay; Esc, Space and R (exit, play/pause, restart) work only in overlay mode. Keys typed in fields, or pressed with Ctrl/Cmd/Alt, are ignored.
 - `events.js`: `onEnter(apply)` keydown helper.
 - `src/config.js`: `MAPBOX_TOKEN`, from `process.env`, replaced at build time.
-- Pure (no DOM, Mapbox or storage): `gpx.js` (apart from needing `DOMParser`), `metrics.js`, `timeline.js`, `sync.js`, `timecode.js`.
+- Pure (no DOM, Mapbox or storage): `gpx.js` (apart from needing `DOMParser`), `metrics.js`, `timeline.js`, `sync.js`, `timecode.js`, `timezone.js`.
 
 ### Stores (`src/stores/`)
 
-- `routeStore`: `loadId`, `name`, `coords` (`[lon, lat]`), `timestamps`, `elevations`, `speeds`, `position`, `longLat`, `paused` (starts true), `realTime`, `zoom`, `pitch`, `syncPoints`. A route is loaded when `coords.length > 0`. The per-point arrays are all the same length as `coords`, except `timestamps`, which is empty for untimed files.
+- `routeStore`: `loadId`, `name`, `coords` (`[lon, lat]`), `timestamps`, `elevations`, `speeds`, `position`, `longLat`, `paused` (starts true), `realTime`, `zoom`, `pitch`, `syncPoints`, `timeZone` (the ride clock's IANA zone, saved per ride; defaults to the browser's). A route is loaded when `coords.length > 0`. The per-point arrays are all the same length as `coords`, except `timestamps`, which is empty for untimed files.
 - `clockStore`: `{ videoTime, rideTime }`, set every frame in real-time mode. It is separate so per-frame updates only re-render the clock.
 - `overlayStore`: `true` in overlay mode. UI state, written by MapControls and Shortcuts.
 - `initialRouteState()` and `initialClockState()` give the starting state, used by the tests.
@@ -94,5 +96,5 @@ Vitest with jsdom and `@testing-library/svelte`, configured in `vitest.config.js
   - read edits from `on:change` (`e.detail`);
   - keep extra UI state, such as invalid flags, in a separate variable.
 - **Stale inputs in tests:** Carbon re-renders some inputs when `invalid` changes. Query a field again after an action instead of reusing the element.
-- **Timezones:** clock times typed or shown in the sync panel use the browser's timezone; GPX times are UTC. They line up as long as the browser is set to the timezone the ride was filmed in.
+- **Time zones:** GPX and sync-point times are absolute (UTC epoch ms); only display and typed clock times use `routeStore.timeZone`. Always pass `timeZone` to `formatClock` / `clockTimeNearRide` when showing or reading the ride clock, or they fall back to the browser's zone.
 - **Mapbox token:** the token is public by design (`pk.`) but should be restricted to your URLs in the Mapbox dashboard. It was committed in early history, so rotate it if that matters.

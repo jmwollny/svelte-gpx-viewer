@@ -8,6 +8,7 @@
   import SyncNudge from './sync/SyncNudge.svelte';
   import AddSyncPoint from './sync/AddSyncPoint.svelte';
   import GoToVideoTime from './sync/GoToVideoTime.svelte';
+  import TimeZonePicker from './sync/TimeZonePicker.svelte';
 
   export let player;
 
@@ -26,11 +27,13 @@
   // The sync point in force at the current video time
   $: active = enabled && points.length ? segmentAtVideoTime(points, $clockStore.videoTime ?? 0) : -1;
 
-  // Ride clock text ("12:03:40") to epoch ms on this ride's day, or null
-  $: parseRide = (text) => clockTimeNearRide(text, rideStart, rideEnd);
+  // Ride clock text ("12:03:40", in the ride's time zone) to epoch ms on the
+  // ride's day, or null
+  $: timeZone = $routeStore.timeZone;
+  $: parseRide = (text) => clockTimeNearRide(text, rideStart, rideEnd, timeZone);
 </script>
 
-<VideoClock {enabled} />
+<VideoClock {enabled} {timeZone} />
 
 {#if !hasTimes}
   <p class="hint">Load a GPX file with timestamps to sync it to a video.</p>
@@ -43,12 +46,14 @@
   </p>
 {/if}
 
+<TimeZonePicker {player} {timeZone} {rideStart} disabled={!hasTimes} />
+
 <h3>Sync points</h3>
-<SyncPointTable {player} {points} {active} {enabled} {parseRide} />
+<SyncPointTable {player} {points} {active} {enabled} {parseRide} {timeZone} />
 <SyncNudge {player} {points} {active} {enabled} />
 
 <h3>Add a sync point</h3>
-<AddSyncPoint {player} {points} {active} {enabled} {parseRide} />
+<AddSyncPoint {player} {points} {active} {enabled} {parseRide} {timeZone} />
 
 <GoToVideoTime {player} {enabled} />
 

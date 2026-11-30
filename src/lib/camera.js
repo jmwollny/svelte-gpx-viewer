@@ -1,10 +1,19 @@
 // Camera moves and view presets.
 
 export const DEFAULT_ZOOM = 15;
-export const REALTIME_ZOOM = 17;
+export const REALTIME_ZOOM = 17; // closer in, to follow the rider
 export const DEFAULT_PITCH = 60;
 export const OVERVIEW = { pitch: 0, zoom: 12 };
-export const DETAIL = { pitch: 50, zoom: 15 };
+
+/**
+ * The starting view for a mode. Used when a route loads, by Reset zoom, and
+ * when Real-time is switched, so they all agree.
+ * @param {boolean} realTime
+ */
+export const defaultView = (realTime) => ({
+  zoom: realTime ? REALTIME_ZOOM : DEFAULT_ZOOM,
+  pitch: DEFAULT_PITCH,
+});
 
 const EASE_DURATION = 600; // ms, for button presses
 export const STEP_DURATION = 200; // ms, for step playback and slider seeks

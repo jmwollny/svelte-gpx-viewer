@@ -5,7 +5,7 @@ import { tick } from 'svelte';
 import MapControls from '../../src/components/MapControls.svelte';
 import { routeStore } from '../../src/stores/routeStore.js';
 import { overlayStore } from '../../src/stores/overlayStore.js';
-import { OVERVIEW, DETAIL } from '../../src/lib/camera.js';
+import { OVERVIEW } from '../../src/lib/camera.js';
 import { chooseFile, createFakePlayer, setLoadedRide } from '../helpers/ui.js';
 import { gpxFile } from '../helpers/gpx.js';
 
@@ -64,7 +64,8 @@ describe('MapControls', () => {
     expect(player.togglePause).toHaveBeenCalledOnce();
     expect(player.restart).toHaveBeenCalledOnce();
     expect(player.zoomBy.mock.calls).toEqual([[1], [-1]]);
-    expect(player.setView.mock.calls).toEqual([[DETAIL], [OVERVIEW]]);
+    expect(player.resetView).toHaveBeenCalledOnce();
+    expect(player.setView.mock.calls).toEqual([[OVERVIEW]]);
     expect(player.toggleRealTime).toHaveBeenCalledWith(false);
   });
 

@@ -2,7 +2,7 @@
   import { routeStore } from '../stores/routeStore.js';
   import { formatClock } from '../lib/timecode.js';
 
-  $: ({ position, longLat, zoom, pitch, timestamps, elevations, speeds } = $routeStore);
+  $: ({ position, longLat, zoom, pitch, timestamps, elevations, speeds, timeZone } = $routeStore);
   $: pointCount = $routeStore.coords.length;
   $: elevation = elevations[position] ?? null;
   $: speed = speeds[position] ?? null;
@@ -47,11 +47,11 @@
   {#if timestamps.length > 0}
     <div>
       <dt>Start</dt>
-      <dd>{formatClock(timestamps[0])}</dd>
+      <dd>{formatClock(timestamps[0], { timeZone })}</dd>
     </div>
     <div>
       <dt>Finish</dt>
-      <dd>{formatClock(timestamps[timestamps.length - 1])}</dd>
+      <dd>{formatClock(timestamps[timestamps.length - 1], { timeZone })}</dd>
     </div>
     <div>
       <dt>Elapsed</dt>

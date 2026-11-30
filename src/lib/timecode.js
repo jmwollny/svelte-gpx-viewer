@@ -1,6 +1,8 @@
 // Formatting and parsing for video timecodes and clock times. Pure functions:
 // no DOM or Mapbox access.
 
+import { browserTimeZone, zonedParts, zonedTimeToEpoch } from './timezone.js';
+
 const pad = (n) => String(n).padStart(2, '0');
 
 /**
@@ -40,28 +42,30 @@ export const parseTimecode = (text) => {
 };
 
 /**
- * Epoch ms as a 24-hour local clock time, e.g. "10:41:05". With `tenths`,
- * adds tenths of a second when they are not zero ("10:41:05.3").
+ * Epoch ms as a 24-hour clock time in `timeZone` (default: the browser's),
+ * e.g. "10:41:05". With `tenths`, adds tenths of a second when they are not
+ * zero ("10:41:05.3").
  * @param {number | null} ms
- * @param {boolean} [tenths]
+ * @param {{ tenths?: boolean, timeZone?: string }} [options]
  */
-export const formatClock = (ms, tenths = false) => {
+export const formatClock = (ms, { tenths = false, timeZone = browserTimeZone() } = {}) => {
   if (ms === null || !Number.isFinite(ms)) return '--:--:--';
-  const d = new Date(ms);
-  const base = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-  const t = Math.floor(d.getMilliseconds() / 100);
+  const p = zonedParts(ms, timeZone);
+  const base = `${pad(p.hour)}:${pad(p.minute)}:${pad(p.second)}`;
+  const t = Math.floor((((ms % 1000) + 1000) % 1000) / 100);
   return tenths && t > 0 ? `${base}.${t}` : base;
 };
 
 /**
- * Turns a local clock time ("10:41" or "10:41:05") into epoch ms, picking the
- * day that puts it closest to the ride, so rides that cross midnight work.
- * Returns null if the text is not a clock time.
+ * Turns a clock time in `timeZone` ("10:41" or "10:41:05") into epoch ms,
+ * picking the day that puts it closest to the ride, so rides that cross
+ * midnight work. Returns null if the text is not a clock time.
  * @param {string} text
  * @param {number} rideStart epoch ms
  * @param {number} rideEnd epoch ms
+ * @param {string} [timeZone] default: the browser's
  */
-export const clockTimeNearRide = (text, rideStart, rideEnd) => {
+export const clockTimeNearRide = (text, rideStart, rideEnd, timeZone = browserTimeZone()) => {
   const match = String(text).trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}(?:\.\d+)?))?$/);
   if (!match) return null;
   const hours = Number(match[1]);
@@ -69,13 +73,15 @@ export const clockTimeNearRide = (text, rideStart, rideEnd) => {
   const seconds = Number(match[3] ?? 0);
   if (hours > 23 || minutes > 59 || seconds >= 60) return null;
 
+  const rideDay = zonedParts(rideStart, timeZone);
   let best = null;
   let bestDistance = Infinity;
   for (const dayOffset of [-1, 0, 1]) {
-    const d = new Date(rideStart);
-    d.setDate(d.getDate() + dayOffset);
-    d.setHours(hours, minutes, 0, 0);
-    const t = d.getTime() + Math.round(seconds * 1000);
+    const t = zonedTimeToEpoch(
+      { ...rideDay, day: rideDay.day + dayOffset, hour: hours, minute: minutes },
+      Math.round(seconds * 1000),
+      timeZone
+    );
     const distance = t < rideStart ? rideStart - t : t > rideEnd ? t - rideEnd : 0;
     if (distance < bestDistance) {
       best = t;

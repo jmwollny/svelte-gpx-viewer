@@ -10,7 +10,7 @@
   import Maximize from 'carbon-icons-svelte/lib/Maximize.svelte';
   import { routeStore } from '../stores/routeStore.js';
   import { overlayStore } from '../stores/overlayStore.js';
-  import { DETAIL, OVERVIEW } from '../lib/camera.js';
+  import { OVERVIEW } from '../lib/camera.js';
 
   export let player;
 
@@ -77,7 +77,7 @@
   <span class="camera-label">Camera</span>
   <Button size="field" kind="ghost" icon={ZoomIn} iconDescription="Zoom in" disabled={!loaded} on:click={() => player.zoomBy(1)} />
   <Button size="field" kind="ghost" icon={ZoomOut} iconDescription="Zoom out" disabled={!loaded} on:click={() => player.zoomBy(-1)} />
-  <Button size="field" kind="ghost" icon={ZoomReset} iconDescription="Reset zoom" disabled={!loaded} on:click={() => player.setView(DETAIL)} />
+  <Button size="field" kind="ghost" icon={ZoomReset} iconDescription="Reset zoom" disabled={!loaded} on:click={player.resetView} />
   <Button size="field" kind="ghost" icon={ZoomOutArea} iconDescription="Show overview" disabled={!loaded} on:click={() => player.setView(OVERVIEW)} />
   <div class="realtime">
     <!-- Real-time needs timestamps, so it is also off for files without them -->

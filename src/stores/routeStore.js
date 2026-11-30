@@ -1,5 +1,6 @@
 import { writable } from 'svelte/store';
 import { DEFAULT_PITCH, DEFAULT_ZOOM } from '../lib/camera.js';
+import { browserTimeZone } from '../lib/timezone.js';
 
 /** The state before any file is loaded. */
 export const initialRouteState = () => ({
@@ -17,7 +18,9 @@ export const initialRouteState = () => ({
   pitch: DEFAULT_PITCH,
   // Video sync points, sorted by videoTime: [{ videoTime (s), rideTime (epoch ms), rate }]
   // See src/lib/sync.js
-  syncPoints: []
+  syncPoints: [],
+  // IANA time zone the ride clock is shown and typed in (saved per ride)
+  timeZone: browserTimeZone()
 });
 
 export const routeStore = writable(initialRouteState());

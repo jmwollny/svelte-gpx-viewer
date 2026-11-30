@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { loadSyncPoints, saveSyncPoints } from '../../src/lib/syncStorage.js';
+import {
+  loadSyncPoints,
+  loadTimeZone,
+  saveSyncPoints,
+  saveTimeZone,
+} from '../../src/lib/syncStorage.js';
 
 const timesA = [1000, 2000, 3000];
 const timesB = [1000, 2000, 3000, 4000];
@@ -18,6 +23,19 @@ describe('sync point storage', () => {
     expect(loadSyncPoints(timesA)).toBeNull();
     localStorage.setItem('gpx-viewer:sync:1000:3', JSON.stringify([{ videoTime: 0, rideTime: 1, rate: 0 }]));
     expect(loadSyncPoints(timesA)).toBeNull();
+  });
+
+  it('saves and loads the ride-clock time zone per ride', () => {
+    expect(loadTimeZone(timesA)).toBeNull();
+    saveTimeZone(timesA, 'Europe/Paris');
+    expect(loadTimeZone(timesA)).toBe('Europe/Paris');
+    expect(loadTimeZone(timesB)).toBeNull();
+    expect(loadSyncPoints(timesA)).toBeNull(); // stored separately from sync points
+  });
+
+  it('ignores a saved time zone the browser does not know', () => {
+    localStorage.setItem('gpx-viewer:tz:1000:3', JSON.stringify('Mars/Olympus'));
+    expect(loadTimeZone(timesA)).toBeNull();
   });
 
   it('does not throw when storage is unavailable', () => {

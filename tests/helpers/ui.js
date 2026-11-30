@@ -13,7 +13,9 @@ export const createFakePlayer = () => ({
   seek: vi.fn(),
   seekVideoTime: vi.fn(),
   setSyncPoints: vi.fn().mockReturnValue(true),
+  setTimeZone: vi.fn().mockReturnValue(true),
   setView: vi.fn(),
+  resetView: vi.fn(),
   zoomBy: vi.fn(),
   toggleRealTime: vi.fn(),
 });

@@ -1,6 +1,6 @@
 // Runs in Europe/London: the test ride starts at 11:00:00 BST.
 import { describe, expect, it } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import VideoSync from '../../src/components/VideoSync.svelte';
 import { routeStore } from '../../src/stores/routeStore.js';
@@ -130,6 +130,45 @@ describe('VideoSync', () => {
     await fireEvent.input(input, { target: { value: '1:00' } });
     await fireEvent.keyDown(input, { key: 'Enter' });
     expect(player.seekVideoTime).toHaveBeenCalledWith(60);
+  });
+
+  it('names the ride clock’s time zone', () => {
+    setup();
+    expect(screen.getByText('Ride clock (BST)')).toBeTruthy();
+    expect(screen.getByText(/Clock times use BST/)).toBeTruthy();
+  });
+
+  it('shows and reads clock times in the ride’s time zone', async () => {
+    const { player, t0, points } = setup();
+    routeStore.update((s) => ({ ...s, timeZone: 'Europe/Paris' }));
+    await tick();
+    expect(screen.getByText('Ride clock (CEST)')).toBeTruthy();
+    expect(screen.getByText('12:10:20')).toBeTruthy();
+    expect(field('Ride clock of sync point 2').value).toBe('12:10:00');
+
+    await typeAndCommit(field('Ride clock of sync point 1'), '12:00:30');
+    expect(player.setSyncPoints).toHaveBeenLastCalledWith([{ ...points[0], rideTime: t0 + 30000 }, points[1]]);
+
+    await fireEvent.click(screen.getByRole('button', { name: "Use the map's current position" }));
+    expect(field('Show ride clock').value).toBe('12:10:20');
+  });
+
+  it('sets the time zone from the picker', async () => {
+    const { player } = setup();
+    const input = screen.getByRole('textbox', { name: 'Ride clock time zone' });
+    await fireEvent.input(input, { target: { value: 'paris' } });
+    await fireEvent.click(screen.getByText('Europe/Paris'));
+    expect(player.setTimeZone).toHaveBeenCalledWith('Europe/Paris');
+  });
+
+  it('offers the time zone picker even with Real-time off, but not without timestamps', () => {
+    setLoadedRide({ realTime: false });
+    render(VideoSync, { player: createFakePlayer() });
+    expect(screen.getByRole('textbox', { name: 'Ride clock time zone' }).disabled).toBe(false);
+    cleanup();
+    setLoadedRide({ timed: false });
+    render(VideoSync, { player: createFakePlayer() });
+    expect(screen.getByRole('textbox', { name: 'Ride clock time zone' }).disabled).toBe(true);
   });
 
   it('does not lose half-typed text when playback updates the stores', async () => {

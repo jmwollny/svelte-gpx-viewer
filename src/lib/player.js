@@ -20,17 +20,10 @@ import {
   videoEndTime,
   videoTimeAtRideTime,
 } from './sync.js';
-import { loadSyncPoints, saveSyncPoints } from './syncStorage.js';
+import { loadSyncPoints, loadTimeZone, saveSyncPoints, saveTimeZone } from './syncStorage.js';
+import { browserTimeZone, isValidTimeZone } from './timezone.js';
 import { createRouteLayer } from './routeLayer.js';
-import {
-  DEFAULT_PITCH,
-  DEFAULT_ZOOM,
-  REALTIME_ZOOM,
-  STEP_DURATION,
-  easeCamera,
-  followCamera,
-  resetCamera,
-} from './camera.js';
+import { STEP_DURATION, defaultView, easeCamera, followCamera, resetCamera } from './camera.js';
 
 /**
  * @param {() => import('mapbox-gl').Map | undefined} getMap the map, once MapView has created it
@@ -195,6 +188,16 @@ export const createPlayer = (getMap) => {
     }
   };
 
+  // Sets the time zone the ride clock is shown and typed in, and saves it
+  // for this ride. Sync points are absolute times, so the map doesn't move.
+  // Returns false for an unknown time zone.
+  const setTimeZone = (timeZone) => {
+    if (!isValidTimeZone(timeZone)) return false;
+    update({ timeZone });
+    if (state.timestamps.length > 1) saveTimeZone(state.timestamps, timeZone);
+    return true;
+  };
+
   const seekVideoTime = (seconds) => {
     if (!canSync() || !Number.isFinite(seconds)) return;
     videoTime = seconds;
@@ -224,8 +227,11 @@ export const createPlayer = (getMap) => {
 
   const zoomBy = (delta) => setView({ zoom: state.zoom + delta });
 
+  // Back to the view a route starts with in the current mode
+  const resetView = () => setView(defaultView(state.realTime));
+
   const toggleRealTime = (value) => {
-    setView({ realTime: value, zoom: value ? REALTIME_ZOOM : DEFAULT_ZOOM });
+    setView({ realTime: value, ...defaultView(value) });
     if (!state.paused && animation !== null) {
       // Restart in the new mode (store updates apply synchronously)
       start();
@@ -264,12 +270,13 @@ export const createPlayer = (getMap) => {
       position: 0,
       longLat: coords[0],
       realTime: route.hasTimes,
-      zoom: route.hasTimes ? REALTIME_ZOOM : DEFAULT_ZOOM,
-      pitch: DEFAULT_PITCH,
+      ...defaultView(route.hasTimes),
       // Reuse sync points saved for this ride, else start video 0:00 at the ride start
       syncPoints: route.hasTimes
         ? loadSyncPoints(timestamps) || defaultSyncPoints(timestamps[0])
         : [],
+      // The ride's saved time zone, else the browser's
+      timeZone: (route.hasTimes && loadTimeZone(timestamps)) || browserTimeZone(),
     });
     layer.setRoute(coords);
     resetCamera(getMap(), coords[0], state);
@@ -284,7 +291,9 @@ export const createPlayer = (getMap) => {
     seek,
     seekVideoTime,
     setSyncPoints,
+    setTimeZone,
     setView,
+    resetView,
     zoomBy,
     toggleRealTime,
   };

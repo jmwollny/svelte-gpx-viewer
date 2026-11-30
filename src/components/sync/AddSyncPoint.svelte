@@ -16,6 +16,8 @@
   export let enabled;
   /** Ride clock text to epoch ms, or null */
   export let parseRide;
+  /** Time zone the ride clock is shown in */
+  export let timeZone;
 
   let video = '';
   let ride = '';
@@ -27,7 +29,7 @@
     rate = points[active]?.rate ?? 1;
   };
   const useMapPosition = () => {
-    ride = formatClock($clockStore.rideTime, true);
+    ride = formatClock($clockStore.rideTime, { tenths: true, timeZone });
   };
 
   const addPoint = () => {

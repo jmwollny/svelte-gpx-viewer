@@ -39,4 +39,12 @@ describe('ProgressInfo', () => {
     expect(value('Finish')).toBe('12:00:00');
     expect(value('Elapsed')).toBe('1 h 00 min');
   });
+
+  it('shows start and finish in the ride’s time zone', () => {
+    setLoadedRide({ count: 3601 });
+    routeStore.update((s) => ({ ...s, timeZone: 'America/New_York' }));
+    render(ProgressInfo);
+    expect(value('Start')).toBe('06:00:00');
+    expect(value('Finish')).toBe('07:00:00');
+  });
 });

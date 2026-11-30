@@ -1,9 +1,14 @@
 <script>
   import { clockStore } from '../../stores/clockStore.js';
   import { formatClock, formatTimecode } from '../../lib/timecode.js';
+  import { timeZoneLabel } from '../../lib/timezone.js';
 
   /** Show the clock; otherwise dashes */
   export let enabled;
+  /** Time zone the ride clock is shown in */
+  export let timeZone;
+
+  $: rideTime = $clockStore.rideTime;
 </script>
 
 <div class="clock">
@@ -12,8 +17,10 @@
     <span class="value">{enabled ? formatTimecode($clockStore.videoTime) : '–'}</span>
   </div>
   <div>
-    <span class="label">Ride clock</span>
-    <span class="value">{enabled ? formatClock($clockStore.rideTime) : '–'}</span>
+    <span class="label">
+      Ride clock{enabled && rideTime !== null ? ` (${timeZoneLabel(rideTime, timeZone)})` : ''}
+    </span>
+    <span class="value">{enabled ? formatClock(rideTime, { timeZone }) : '–'}</span>
   </div>
 </div>
 

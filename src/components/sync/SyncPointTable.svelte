@@ -12,6 +12,8 @@
   export let enabled;
   /** Ride clock text to epoch ms, or null */
   export let parseRide;
+  /** Time zone the ride clock is shown in */
+  export let timeZone;
 
   // What each row shows, rebuilt whenever the points change.
   //
@@ -20,19 +22,19 @@
   // rebuilds the rows and throws away what was typed. So the inputs take
   // their value one way and report edits through on:change, `rows` is never
   // mutated, and the invalid flags live in their own variable.
-  const toRow = (p) => ({
+  const toRow = (p, timeZone) => ({
     video: formatTimecode(p.videoTime),
-    ride: formatClock(p.rideTime, true),
+    ride: formatClock(p.rideTime, { tenths: true, timeZone }),
     rate: p.rate,
   });
   let rows = [];
-  $: rows = points.map(toRow);
+  $: rows = points.map((p) => toRow(p, timeZone));
 
   // Fields holding text that couldn't be used, as "row.field" keys. Cleared
   // when the points change, through a function so it isn't tied to `points`.
   let invalid = {};
   const clearInvalid = () => (invalid = {});
-  $: points, clearInvalid();
+  $: points, timeZone, clearInvalid();
 
   const parsers = { video: parseTimecode, ride: (text) => parseRide(text), rate: parseRate };
   const keys = { video: 'videoTime', ride: 'rideTime', rate: 'rate' };
