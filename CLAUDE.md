@@ -46,13 +46,14 @@ Components call actions on one `player` object, which `App.svelte` creates and p
   - `sync/SyncNudge`: ±1 s / ±0.1 s for the active point.
   - `sync/AddSyncPoint`: add form, with buttons for the current video time and map position.
   - `sync/GoToVideoTime`: jumps the video clock.
+  - `sync/AttachVideo`: "Add GoPro video" / "Change GoPro video" button at the top of the panel; calls `player.attachVideo`, alerts on failure.
   - `sync/TimeZonePicker`: searchable Carbon ComboBox for the ride clock's time zone. It needs an explicit `aria-label`, because Carbon 0.85 doesn't link `titleText` to the input.
 - `Shortcuts`: window keydown handler; renders nothing. `OverlayHint`: shows the overlay shortcuts briefly, then fades.
 - `PanelSection`: titled grey panel section.
 
 ### Logic (`src/lib/`)
 
-- `player.js`: `createPlayer(getMap)`, the playback engine. Actions: `loadFile`, `setVideoElement`, `togglePause`, `stop`, `restart`, `seek`, `seekVideoTime`, `setSyncPoints`, `setTimeZone`, `setView`, `resetView`, `zoomBy`, `toggleRealTime`, `refreshTerrain`. It owns the animation loop and `videoTime`, and it is the only writer of `routeStore`, `clockStore` and `terrainStore`. Every marker move goes through `moveMarker`, which also re-reads the terrain height (`map.queryTerrainElevation(lngLat, { exaggerated: false })`, written only when it changes by 0.1 m or more).
+- `player.js`: `createPlayer(getMap)`, the playback engine. Actions: `loadFile`, `attachVideo`, `setVideoElement`, `togglePause`, `stop`, `restart`, `seek`, `seekVideoTime`, `setSyncPoints`, `setTimeZone`, `setView`, `resetView`, `zoomBy`, `toggleRealTime`, `refreshTerrain`. It owns the animation loop and `videoTime`, and it is the only writer of `routeStore`, `clockStore` and `terrainStore`. Every marker move goes through `moveMarker`, which also re-reads the terrain height (`map.queryTerrainElevation(lngLat, { exaggerated: false })`, written only when it changes by 0.1 m or more).
 - `routeLayer.js`: draws the ridden line (`drawTo(index)`, which extends or trims) and the marker. It is a no-op until MapView's sources exist.
 - `camera.js`: `easeCamera` (buttons, step playback), `followCamera` (every frame in real-time mode), `resetCamera` (new route; clears rotation), `OVERVIEW`, and `defaultView(realTime)`. `defaultView` is the one starting view (zoom 17 in real-time mode, else 15; pitch 60), used on load, by Reset zoom (`player.resetView`) and when Real-time is switched. Keep those three in step through it.
 - `gpx.js`: `parseGpx(text)` reads every `trkpt` (or `rtept` as a fallback) by element name. It returns `{ name, points: [{lon, lat, ele, time, speed}], hasTimes, droppedPoints }`. Times are epoch ms. When `hasTimes` is true, every point has a time and times never decrease.
@@ -61,6 +62,7 @@ Components call actions on one `player` object, which `App.svelte` creates and p
   - `gpmfToRoute` decodes with `gopro-telemetry` (`stream: ['GPS']`, so GPS5 up to HERO10 and GPS9 on HERO11+), then `gpsSamplesToPoints` drops samples without a fix (`minFix` 2), with poor precision (DOP×100 ≥ 500) or at 0,0, and averages the 10–18 Hz samples into 200 ms steps.
   - Errors with a user-facing message: "not an MP4 video", "no GoPro telemetry", "did not record GPS", "GPS had no fix".
   - `isGoproVideo(name)` (.mp4/.lrv) decides which reader `player.loadFile` uses.
+  - `readGoproSync(file, { timeZone })` places a clip in time, for syncing it to another device's ride: `'gps'` from the clip's GPS (`syncPointsFromVideo`), or `'camera-clock'` if the GPS never got a fix. The fallback reads the camera's clock (local time stored as UTC) in `timeZone` with `cameraClockToEpoch`. It also returns the video's `duration` in seconds.
 - `metrics.js`: `distanceBetween` (metres) and `pointSpeeds` (m/s). Speed comes from the file's `<speed>` if present (GPX 1.0); otherwise it is worked out from distance over time, ±2 points.
 - `timeline.js`: `indexAtTime` (binary search) and `positionAtTime` (interpolated `[lon, lat]`).
 - `sync.js`: sync points `{ videoTime (s), rideTime (epoch ms), rate }`.
@@ -78,7 +80,7 @@ Components call actions on one `player` object, which `App.svelte` creates and p
 
 ### Stores (`src/stores/`)
 
-- `routeStore`: `loadId`, `name`, `coords` (`[lon, lat]`), `timestamps`, `elevations`, `speeds`, `position`, `longLat`, `paused` (starts true), `realTime`, `zoom`, `pitch`, `syncPoints`, `timeZone` (the ride clock's IANA zone, saved per ride; defaults to the browser's), `video` (`{ url, name }` for a GoPro route's video, else null). A route is loaded when `coords.length > 0`. The per-point arrays are all the same length as `coords`, except `timestamps`, which is empty for untimed files.
+- `routeStore`: `loadId`, `name`, `coords` (`[lon, lat]`), `timestamps`, `elevations`, `speeds`, `position`, `longLat`, `paused` (starts true), `realTime`, `zoom`, `pitch`, `syncPoints`, `timeZone` (the ride clock's IANA zone, saved per ride; defaults to the browser's), `video` (`{ url, name, syncedBy: 'gps' | 'camera-clock' }` for an attached GoPro video, else null). A route is loaded when `coords.length > 0`. The per-point arrays are all the same length as `coords`, except `timestamps`, which is empty for untimed files.
 - `clockStore`: `{ videoTime, rideTime }`, set every frame in real-time mode. It is separate so per-frame updates only re-render the clock.
 - `overlayStore`: `true` in overlay mode. UI state, written by MapControls and Shortcuts.
 - `settingsStore`: display preferences `showStats` and `elevationSource` (`'terrain'` or `'file'`). It is saved to `localStorage` under `gpx-viewer:settings` on every change and loaded (via `normalizeSettings`) when the module is imported. `initialSettings()` gives the defaults.
@@ -95,6 +97,7 @@ Components call actions on one `player` object, which `App.svelte` creates and p
 - In all modes `position` is the point on screen. Pressing Play at the end starts again from the beginning.
 - `setSyncPoints(points, jumpTo)` keeps `videoTime` fixed and moves the map (for nudging), unless `jumpTo` is given; adding a point jumps to it. `syncedVideoTime()` works `videoTime` out again from `position` after step playback, a slider seek or a mode switch.
 - `loadFile` reads a GPX file or a GoPro video (by extension, via `isGoproVideo`) and resets everything: loop, clock, position, zoom/pitch, `realTime`, sync points (the ride's saved ones, else the default), line, camera (including rotation), and `loadId`. A file that fails to parse throws before anything changes. It first detaches any video and revokes its object URL. For a GoPro file it creates a new object URL (`routeStore.video`), syncs with `syncPointsFromVideo`, and waits paused at video 0:00 for the video instead of starting its own clock.
+- `attachVideo(file)` adds a GoPro clip to the ride already loaded (needs timestamps), such as a Karoo GPX. The ride stays the route; the clip's sync comes from `readGoproSync` in the ride's time zone and replaces the sync points without saving them. It throws if the clip's time range (sync start + duration) doesn't overlap the ride. The VideoSync panel warns when `syncedBy` is `'camera-clock'`.
 
 ## Tests (`tests/`)
 

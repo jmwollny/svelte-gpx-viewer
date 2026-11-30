@@ -13,6 +13,8 @@
 
 import MP4Box from 'mp4box';
 import goproTelemetry from 'gopro-telemetry';
+import { syncPointsFromVideo } from './sync.js';
+import { zonedTimeToEpoch } from './timezone.js';
 
 /** True for file names the GoPro reader handles: .MP4 videos and .LRV previews. */
 export const isGoproVideo = (name) => /\.(mp4|lrv)$/i.test(name);
@@ -200,6 +202,49 @@ export const gpmfToRoute = async (gpmf, name, options) => {
     // Camera clock at the start of the video (local time stored as UTC, often wrong)
     cameraStart: gpmf.timing?.start ?? null,
   };
+};
+
+/**
+ * The camera's clock as epoch ms. GoPro stores its local wall-clock time
+ * labelled as UTC, so the "UTC" fields are read as a time in `timeZone`.
+ * @param {Date} cameraStart from the MP4 (timing.start)
+ * @param {string} timeZone where the camera's clock was set, e.g. the ride's time zone
+ */
+export const cameraClockToEpoch = (cameraStart, timeZone) =>
+  zonedTimeToEpoch(
+    {
+      year: cameraStart.getUTCFullYear(),
+      month: cameraStart.getUTCMonth() + 1,
+      day: cameraStart.getUTCDate(),
+      hour: cameraStart.getUTCHours(),
+      minute: cameraStart.getUTCMinutes(),
+    },
+    cameraStart.getUTCSeconds() * 1000 + cameraStart.getUTCMilliseconds(),
+    timeZone
+  );
+
+/**
+ * Works out where a GoPro clip sits in time, to sync it to a ride recorded
+ * by another device (such as a Karoo).
+ * - 'gps': from the GPS times the camera recorded, which are exact.
+ * - 'camera-clock': if the GPS never got a fix, from the camera's own clock,
+ *   read in `timeZone`. Often off by seconds or more, so worth checking.
+ * @param {File} file
+ * @param {{ timeZone: string }} options
+ * @returns {Promise<{ method: 'gps' | 'camera-clock', syncPoints: object[], duration: number }>}
+ *   `duration` is the video's length in seconds.
+ */
+export const readGoproSync = async (file, { timeZone }) => {
+  const gpmf = await extractGpmf(file);
+  const duration = gpmf.timing.videoDuration;
+  try {
+    const route = await gpmfToRoute(gpmf, fileBaseName(file.name));
+    return { method: 'gps', syncPoints: syncPointsFromVideo(route.points), duration };
+  } catch (gpsError) {
+    if (!gpmf.timing.start) throw gpsError;
+    const rideTime = cameraClockToEpoch(gpmf.timing.start, timeZone);
+    return { method: 'camera-clock', syncPoints: [{ videoTime: 0, rideTime, rate: 1 }], duration };
+  }
 };
 
 /**

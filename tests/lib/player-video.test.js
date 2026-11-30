@@ -60,7 +60,7 @@ afterEach(() => {
 
 describe('loading a GoPro video', () => {
   it('keeps the video for playing beside the map', () => {
-    expect(route().video).toEqual({ url: 'blob:GX010001.MP4', name: 'GX010001.MP4' });
+    expect(route().video).toEqual({ url: 'blob:GX010001.MP4', name: 'GX010001.MP4', syncedBy: 'gps' });
   });
 
   it('syncs automatically: video 0:00 is 12 s before the first GPS fix', () => {
@@ -182,6 +182,6 @@ describe('when the video goes away', () => {
   it('gives a newly loaded video its own URL', async () => {
     await player.loadFile(videoFile('GX020001.MP4'));
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:GX010001.MP4');
-    expect(route().video).toEqual({ url: 'blob:GX020001.MP4', name: 'GX020001.MP4' });
+    expect(route().video).toEqual({ url: 'blob:GX020001.MP4', name: 'GX020001.MP4', syncedBy: 'gps' });
   });
 });

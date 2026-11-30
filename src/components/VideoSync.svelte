@@ -9,6 +9,7 @@
   import AddSyncPoint from './sync/AddSyncPoint.svelte';
   import GoToVideoTime from './sync/GoToVideoTime.svelte';
   import TimeZonePicker from './sync/TimeZonePicker.svelte';
+  import AttachVideo from './sync/AttachVideo.svelte';
 
   export let player;
 
@@ -33,12 +34,19 @@
   $: parseRide = (text) => clockTimeNearRide(text, rideStart, rideEnd, timeZone);
 </script>
 
+<AttachVideo {player} disabled={!hasTimes} hasVideo={!!$routeStore.video} />
+
 <VideoClock {enabled} {timeZone} />
 
 {#if !hasTimes}
   <p class="hint">Load a GPX file with timestamps to sync it to a video.</p>
 {:else if !$routeStore.realTime}
   <p class="hint">Turn on Real-time to sync the map to video time.</p>
+{:else if $routeStore.video?.syncedBy === 'camera-clock'}
+  <p class="hint warning">
+    {$routeStore.video.name} had no GPS fix, so it was placed using the camera's clock, which
+    can be off by seconds or more. Check it against the map and nudge the sync point below.
+  </p>
 {:else if $routeStore.video}
   <p class="hint">
     Synced to {$routeStore.video.name} automatically, from the GPS clock it recorded. Only
@@ -67,6 +75,9 @@
     font-size: 0.875rem;
     color: var(--cds-text-02, #525252);
     margin-bottom: 1rem;
+  }
+  .hint.warning {
+    color: var(--cds-text-error, #da1e28);
   }
   h3 {
     font-size: 0.875rem;

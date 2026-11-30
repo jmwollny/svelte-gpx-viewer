@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import MP4Box from 'mp4box';
 import {
+  cameraClockToEpoch,
   extractGpmf,
   fileBaseName,
   gpmfToRoute,
   gpsSamplesToPoints,
   isGoproVideo,
   readGoproRoute,
+  readGoproSync,
 } from '../../src/lib/gopro.js';
 import { fileFromBytes, fixtureFile, readFixture } from '../helpers/files.js';
 import { makeRide } from '../helpers/gpx.js';
@@ -171,5 +173,30 @@ describe('gpsSamplesToPoints', () => {
     const samples = [at(0, [51, 0, 0, 1, 1], good), at(300, [51, 0, 0, 1, 1], good)];
     samples[1].date = samples[0].date; // GPS time stalled
     expect(gpsSamplesToPoints(samples, 'GPS5').points).toHaveLength(1);
+  });
+});
+
+describe('cameraClockToEpoch', () => {
+  // GoPro stores the camera's local time labelled as UTC
+  const camera = new Date('2019-11-18T15:41:25.500Z');
+
+  it('reads the camera time in the given time zone', () => {
+    expect(cameraClockToEpoch(camera, 'America/Los_Angeles')).toBe(Date.parse('2019-11-18T23:41:25.500Z'));
+    expect(cameraClockToEpoch(camera, 'Europe/London')).toBe(Date.parse('2019-11-18T15:41:25.500Z'));
+    expect(cameraClockToEpoch(new Date('2024-07-20T11:00:00Z'), 'Europe/London')).toBe(Date.parse('2024-07-20T10:00:00Z')); // BST
+  });
+});
+
+describe('readGoproSync', () => {
+  it('falls back to the camera clock when the GPS never got a fix', async () => {
+    const sync = await readGoproSync(fixtureFile('gopro/hero8-no-fix.mp4'), { timeZone: 'America/Los_Angeles' });
+    expect(sync.method).toBe('camera-clock');
+    expect(sync.duration).toBeCloseTo(3.003, 3);
+    // 43 s before the GPS time the camera logged for this clip (23:42:08Z): the camera clock is a rough guide
+    expect(sync.syncPoints).toEqual([{ videoTime: 0, rideTime: Date.parse('2019-11-18T23:41:25Z'), rate: 1 }]);
+  });
+
+  it('still rejects a video with no GoPro telemetry', async () => {
+    await expect(readGoproSync(fixtureFile('gopro/no-telemetry.mp4'), { timeZone: 'UTC' })).rejects.toThrow('no GoPro telemetry');
   });
 });

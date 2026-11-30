@@ -12,7 +12,8 @@ import { routeStore } from '../stores/routeStore.js';
 import { clockStore } from '../stores/clockStore.js';
 import { terrainStore } from '../stores/terrainStore.js';
 import { parseGpx } from './gpx.js';
-import { isGoproVideo, readGoproRoute } from './gopro.js';
+import { isGoproVideo, readGoproRoute, readGoproSync } from './gopro.js';
+import { formatClock } from './timecode.js';
 import { indexAtTime, positionAtTime } from './timeline.js';
 import { pointSpeeds } from './metrics.js';
 import {
@@ -416,7 +417,7 @@ export const createPlayer = (getMap) => {
     setVideoElement(null);
     if (state.video) revokeObjectUrl(state.video.url);
     const url = fromVideo ? objectUrl(file) : null;
-    const video = url ? { url, name: file.name } : null;
+    const video = url ? { url, name: file.name, syncedBy: 'gps' } : null;
 
     finish();
     videoTime = null;
@@ -458,8 +459,46 @@ export const createPlayer = (getMap) => {
     }
   };
 
+  // Adds a GoPro clip to the ride already loaded (such as a Karoo GPX): the
+  // ride stays the route, the clip plays beside the map and drives it.
+  // The clip is placed in time by its own GPS (exact), or by the camera's
+  // clock read in the ride's time zone if the GPS never got a fix. Throws an
+  // Error for the user if there is no timed ride, the clip can't be read, or
+  // it wasn't recorded during the ride.
+  const attachVideo = async (file) => {
+    if (!hasRoute() || state.timestamps.length < 2) {
+      throw new Error('load a ride with timestamps first');
+    }
+    const sync = await readGoproSync(file, { timeZone: state.timeZone });
+    const clipStart = sync.syncPoints[0].rideTime;
+    const clipEnd = clipStart + sync.duration * 1000;
+    if (clipEnd < state.timestamps[0] || clipStart > rideEnd()) {
+      const clock = (ms) => formatClock(ms, { timeZone: state.timeZone });
+      throw new Error(
+        `it was recorded ${clock(clipStart)}–${clock(clipEnd)}, outside this ride ` +
+          `(${clock(state.timestamps[0])}–${clock(rideEnd())})`
+      );
+    }
+
+    setVideoElement(null);
+    if (state.video) revokeObjectUrl(state.video.url);
+    const url = objectUrl(file);
+    finish();
+    // Not saved with the ride's sync points: they come from the clip
+    update({
+      video: url ? { url, name: file.name, syncedBy: sync.method } : null,
+      syncPoints: sync.syncPoints,
+      realTime: true,
+      ...defaultView(true),
+    });
+    videoTime = 0;
+    renderVideoTime();
+    return sync.method;
+  };
+
   return {
     loadFile,
+    attachVideo,
     setVideoElement,
     refreshTerrain,
     togglePause,
