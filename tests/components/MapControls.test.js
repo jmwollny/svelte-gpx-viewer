@@ -5,6 +5,7 @@ import { tick } from 'svelte';
 import MapControls from '../../src/components/MapControls.svelte';
 import { routeStore } from '../../src/stores/routeStore.js';
 import { overlayStore } from '../../src/stores/overlayStore.js';
+import { settingsStore } from '../../src/stores/settingsStore.js';
 import { OVERVIEW } from '../../src/lib/camera.js';
 import { chooseFile, createFakePlayer, setLoadedRide } from '../helpers/ui.js';
 import { gpxFile } from '../helpers/gpx.js';
@@ -67,6 +68,20 @@ describe('MapControls', () => {
     expect(player.resetView).toHaveBeenCalledOnce();
     expect(player.setView.mock.calls).toEqual([[OVERVIEW]]);
     expect(player.toggleRealTime).toHaveBeenCalledWith(false);
+  });
+
+  it('switches the speed and elevation overlay on and off once a route is loaded', async () => {
+    render(MapControls, { player: createFakePlayer() });
+    const checkbox = () => screen.getByLabelText('Show speed and elevation on the map');
+    expect(checkbox().disabled).toBe(true);
+    setLoadedRide();
+    await tick();
+    expect(checkbox().disabled).toBe(false);
+    expect(checkbox().checked).toBe(true);
+    await fireEvent.click(checkbox());
+    expect(get(settingsStore).showStats).toBe(false);
+    await fireEvent.click(checkbox());
+    expect(get(settingsStore).showStats).toBe(true);
   });
 
   it('turns on overlay mode', async () => {

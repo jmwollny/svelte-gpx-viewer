@@ -3,12 +3,14 @@ import { cleanup } from '@testing-library/svelte';
 import { initialRouteState, routeStore } from '../src/stores/routeStore.js';
 import { clockStore, initialClockState } from '../src/stores/clockStore.js';
 import { overlayStore } from '../src/stores/overlayStore.js';
+import { initialSettings, settingsStore } from '../src/stores/settingsStore.js';
 
 // The stores are app-wide singletons: give every test a fresh start.
 beforeEach(() => {
   routeStore.set(initialRouteState());
   clockStore.set(initialClockState());
   overlayStore.set(false);
+  settingsStore.set(initialSettings());
   localStorage.clear();
 });
 

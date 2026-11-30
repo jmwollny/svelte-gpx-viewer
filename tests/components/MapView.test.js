@@ -31,6 +31,13 @@ describe('MapView', () => {
     expect(mapbox.created[0]).toMatchObject({ accessToken: 'pk.test-token', zoom: 15 });
   });
 
+  it('gives Mapbox an empty container inside the frame, so overlays sit beside it', async () => {
+    await renderMapView();
+    const { container } = mapbox.created[0];
+    expect(container.children).toHaveLength(0);
+    expect(screen.getByTestId('map').contains(container)).toBe(true);
+  });
+
   it('explains what to do when there is no token', async () => {
     vi.stubEnv('MAPBOX_TOKEN', '');
     await renderMapView();

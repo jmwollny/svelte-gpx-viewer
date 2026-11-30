@@ -52,6 +52,32 @@ describe('App before a file is loaded', () => {
     await press('o');
     expect(get(overlayStore)).toBe(false);
   });
+
+  it('lays out the panels as Playback, Ride, Video sync', () => {
+    const titles = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(titles).toEqual(['Playback', 'Ride', 'Video sync']);
+  });
+});
+
+describe('speed and elevation on the map', () => {
+  beforeEach(() => loadRide());
+
+  it('appears over the map once a ride is loaded', () => {
+    const stats = screen.getByTestId('ride-stats');
+    expect(screen.getByTestId('map').contains(stats)).toBe(true);
+    expect(stats.textContent).toMatch(/18\.0\s*km\/h/); // the test ride records 5 m/s
+  });
+
+  it('stays visible in overlay mode, where the recording happens', async () => {
+    await press('o');
+    expect(inOverlay()).toBe(true);
+    expect(screen.getByTestId('ride-stats')).toBeTruthy();
+  });
+
+  it('is switched off from the Playback panel', async () => {
+    await fireEvent.click(screen.getByLabelText('Show speed and elevation on the map'));
+    expect(screen.queryByTestId('ride-stats')).toBeNull();
+  });
 });
 
 describe('overlay mode', () => {

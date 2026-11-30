@@ -10,6 +10,7 @@
   import Maximize from 'carbon-icons-svelte/lib/Maximize.svelte';
   import { routeStore } from '../stores/routeStore.js';
   import { overlayStore } from '../stores/overlayStore.js';
+  import { settingsStore } from '../stores/settingsStore.js';
   import { OVERVIEW } from '../lib/camera.js';
 
   export let player;
@@ -88,6 +89,14 @@
       on:change={() => player.toggleRealTime(realTime)}
     />
   </div>
+</div>
+
+<div class="row">
+  <Checkbox
+    bind:checked={$settingsStore.showStats}
+    labelText="Show speed and elevation on the map"
+    disabled={!loaded}
+  />
 </div>
 
 <style>

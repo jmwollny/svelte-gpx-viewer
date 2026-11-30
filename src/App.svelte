@@ -8,6 +8,7 @@
   import OverlayHint from './components/OverlayHint.svelte';
   import PanelSection from './components/PanelSection.svelte';
   import ProgressInfo from './components/ProgressInfo.svelte';
+  import RideStats from './components/RideStats.svelte';
   import RouteSlider from './components/RouteSlider.svelte';
   import Shortcuts from './components/Shortcuts.svelte';
   import VideoSync from './components/VideoSync.svelte';
@@ -31,18 +32,20 @@
       <MapControls {player} />
       <RouteSlider {player} />
     </PanelSection>
+    <PanelSection title="Ride">
+      <ProgressInfo />
+    </PanelSection>
     <PanelSection title="Video sync">
       <!-- Rebuilt for each loaded file, so half-typed fields don't carry over -->
       {#key $routeStore.loadId}
         <VideoSync {player} />
       {/key}
     </PanelSection>
-    <PanelSection title="Ride">
-      <ProgressInfo />
-    </PanelSection>
   </div>
   <div class="right-panel">
-    <MapView bind:map fill={$overlayStore} />
+    <MapView bind:map fill={$overlayStore}>
+      <RideStats />
+    </MapView>
   </div>
 </div>
 

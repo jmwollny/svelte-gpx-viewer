@@ -112,14 +112,21 @@
     });
 </script>
 
+<!--
+  The frame holds the map and anything laid over it (the default slot, e.g.
+  ride stats). Mapbox wants its own container empty, so overlays go in the
+  frame rather than inside .map.
+-->
 <div class="map-wrap">
-  <div class="map" class:fill bind:this={mapContainer} data-testid="map">
+  <div class="frame" class:fill data-testid="map">
+    <div class="map" bind:this={mapContainer} />
     {#if !MAPBOX_TOKEN}
       <p class="no-token">
         No Mapbox token. Copy <code>.env.example</code> to <code>.env</code>, add your token,
         and rebuild.
       </p>
     {/if}
+    <slot />
   </div>
 </div>
 
@@ -132,7 +139,9 @@
     align-items: center;
   }
 
-  .map {
+  .frame {
+    position: relative;
+    overflow: hidden;
     width: min(100%, 600px);
     height: min(100%, 600px);
     aspect-ratio: 1;
@@ -140,16 +149,23 @@
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
   }
 
-  .no-token {
-    padding: 2rem;
-    text-align: center;
-  }
-
-  .map.fill {
+  .frame.fill {
     width: 100vw;
     height: 100vh;
     aspect-ratio: auto;
     border-radius: 0;
     box-shadow: none;
+  }
+
+  .map {
+    position: absolute;
+    inset: 0;
+  }
+
+  .no-token {
+    position: absolute;
+    inset: 0;
+    padding: 2rem;
+    text-align: center;
   }
 </style>

@@ -24,11 +24,15 @@ Components call actions on one `player` object, which `App.svelte` creates and p
 
 ### Components (`src/components/`)
 
-- `App.svelte` (in `src/`): layout only. It creates the player with `createPlayer(() => map)`, where `map` is bound from MapView.
+- `App.svelte` (in `src/`): layout only, with the panels in the order Playback, Ride, Video sync, and the map with `RideStats` over it. It creates the player with `createPlayer(() => map)`, where `map` is bound from MapView.
   - It wraps `VideoSync` in `{#key $routeStore.loadId}`, so the sync panel's form state starts fresh for each loaded file.
   - Overlay mode adds `.overlay` to `#main`. The controls are hidden with CSS, not removed, so typed text survives, and the map fills the window.
-- `MapView`: creates the Mapbox map, terrain, and the sources/layers `route_in_progress` (red line) and `point` (red dot). The `fill` prop makes it fill the window; it calls `map.resize()` after layout changes. Without a token it shows setup instructions instead.
-- `MapControls`: Play/Pause, Restart, Overlay, Load GPX (alerts if loading throws), camera buttons, Real-time checkbox. Everything except Load GPX is disabled until a route is loaded. Real-time also needs timestamps.
+- `MapView`: creates the Mapbox map, terrain, and the sources/layers `route_in_progress` (red line) and `point` (red dot).
+  - The map sits in a `.frame` (`data-testid="map"`) that also holds the default slot, for things laid over the map. Keep the Mapbox container itself empty; Mapbox warns otherwise.
+  - The `fill` prop makes the frame fill the window, and the map is resized after layout changes.
+  - Without a token it shows setup instructions instead.
+- `RideStats`: current speed (km/h) and elevation (m), laid over the map through MapView's slot, so they appear in overlay recordings. Hidden when `settingsStore.showStats` is off or the file has neither value.
+- `MapControls`: Play/Pause, Restart, Overlay, Load GPX (alerts if loading throws), camera buttons, Real-time checkbox, and the checkbox for speed and elevation on the map. Everything except Load GPX is disabled until a route is loaded. Real-time also needs timestamps.
 - `RouteSlider`: scrubber. `on:input` calls `player.stop()`; `on:change` calls `player.seek()`.
 - `ProgressInfo`: point, lat/long, speed, elevation, start/finish/elapsed.
 - `VideoSync`: container for the sync panel. It works out `enabled` (timestamps present and real-time on), `points` and `active` (the point in force now), and passes them down.
@@ -66,6 +70,7 @@ Components call actions on one `player` object, which `App.svelte` creates and p
 - `routeStore`: `loadId`, `name`, `coords` (`[lon, lat]`), `timestamps`, `elevations`, `speeds`, `position`, `longLat`, `paused` (starts true), `realTime`, `zoom`, `pitch`, `syncPoints`, `timeZone` (the ride clock's IANA zone, saved per ride; defaults to the browser's). A route is loaded when `coords.length > 0`. The per-point arrays are all the same length as `coords`, except `timestamps`, which is empty for untimed files.
 - `clockStore`: `{ videoTime, rideTime }`, set every frame in real-time mode. It is separate so per-frame updates only re-render the clock.
 - `overlayStore`: `true` in overlay mode. UI state, written by MapControls and Shortcuts.
+- `settingsStore`: display preferences (`showStats`), toggled from MapControls. It isn't saved yet. `initialSettings()` resets it.
 - `initialRouteState()` and `initialClockState()` give the starting state, used by the tests.
 
 ## How playback works
