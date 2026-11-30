@@ -45,20 +45,20 @@ describe('VideoSync', () => {
 
   it('warns when a clip was placed by the camera clock', () => {
     setLoadedRide();
-    routeStore.update((s) => ({ ...s, video: { url: 'blob:x', name: 'GX010001.MP4', syncedBy: 'camera-clock' } }));
+    routeStore.update((s) => ({ ...s, videos: [{ url: 'blob:x', name: 'GX010001.MP4', syncedBy: 'camera-clock', duration: 60, rideStart: 0, offset: 0 }] }));
     render(VideoSync, { player: createFakePlayer() });
-    expect(screen.getByText(/had no GPS fix, so it was placed using the camera's clock/)).toBeTruthy();
+    expect(screen.getByText(/had no GPS fix, so it was\s+placed using the camera's clock/)).toBeTruthy();
   });
 
   it('offers to add a GoPro clip to a timed ride', () => {
     setLoadedRide();
     render(VideoSync, { player: createFakePlayer() });
-    expect(screen.getByText('Add GoPro video')).toBeTruthy();
+    expect(screen.getByText('Add GoPro videos')).toBeTruthy();
   });
 
   it('says a GoPro video is synced automatically, but still allows adjusting', () => {
     setLoadedRide();
-    routeStore.update((s) => ({ ...s, video: { url: 'blob:x', name: 'GX010001.MP4' } }));
+    routeStore.update((s) => ({ ...s, videos: [{ url: 'blob:x', name: 'GX010001.MP4', syncedBy: 'gps', duration: 60, rideStart: 0, offset: 0 }] }));
     render(VideoSync, { player: createFakePlayer() });
     expect(screen.getByText(/Synced to GX010001\.MP4 automatically/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add sync point' }).disabled).toBe(false);

@@ -21,9 +21,11 @@ export const initialRouteState = () => ({
   syncPoints: [],
   // IANA time zone the ride clock is shown and typed in (saved per ride)
   timeZone: browserTimeZone(),
-  // The GoPro video the route came from, to play beside the map:
-  // { url (object URL for the file), name }. Null for GPX routes.
-  video: null
+  // GoPro clips playing beside the map, one after another (see lib/playlist.js):
+  // [{ url (object URL), name, syncedBy: 'gps' | 'camera-clock', duration (s),
+  //    rideStart (epoch ms), offset (s on the combined timeline) }]
+  videos: [],
+  activeVideo: 0 // index of the clip in the video element
 });
 
 export const routeStore = writable(initialRouteState());

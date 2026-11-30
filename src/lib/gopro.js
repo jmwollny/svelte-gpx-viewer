@@ -231,19 +231,19 @@ export const cameraClockToEpoch = (cameraStart, timeZone) =>
  *   read in `timeZone`. Often off by seconds or more, so worth checking.
  * @param {File} file
  * @param {{ timeZone: string }} options
- * @returns {Promise<{ method: 'gps' | 'camera-clock', syncPoints: object[], duration: number }>}
- *   `duration` is the video's length in seconds.
+ * @returns {Promise<{ method: 'gps' | 'camera-clock', rideStart: number, duration: number }>}
+ *   `rideStart` is the epoch ms of the clip's first frame; `duration` is its length in seconds.
  */
 export const readGoproSync = async (file, { timeZone }) => {
   const gpmf = await extractGpmf(file);
   const duration = gpmf.timing.videoDuration;
   try {
     const route = await gpmfToRoute(gpmf, fileBaseName(file.name));
-    return { method: 'gps', syncPoints: syncPointsFromVideo(route.points), duration };
+    return { method: 'gps', rideStart: syncPointsFromVideo(route.points)[0].rideTime, duration };
   } catch (gpsError) {
     if (!gpmf.timing.start) throw gpsError;
-    const rideTime = cameraClockToEpoch(gpmf.timing.start, timeZone);
-    return { method: 'camera-clock', syncPoints: [{ videoTime: 0, rideTime, rate: 1 }], duration };
+    const rideStart = cameraClockToEpoch(gpmf.timing.start, timeZone);
+    return { method: 'camera-clock', rideStart, duration };
   }
 };
 
@@ -255,5 +255,28 @@ export const readGoproSync = async (file, { timeZone }) => {
  */
 export const readGoproRoute = async (file, options) => {
   const gpmf = await extractGpmf(file);
-  return gpmfToRoute(gpmf, fileBaseName(file.name), options);
+  const route = await gpmfToRoute(gpmf, fileBaseName(file.name), options);
+  return { ...route, videoDuration: gpmf.timing.videoDuration };
+};
+
+/**
+ * Joins the routes of several clips (such as the chapters of one recording)
+ * into one, in time order. Points that would make time go backwards (an
+ * overlap between clips) are dropped.
+ * @param {object[]} routes from readGoproRoute
+ */
+export const mergeGoproRoutes = (routes) => {
+  const points = routes.flatMap((r) => r.points).sort((a, b) => a.time - b.time);
+  const merged = [];
+  for (const p of points) {
+    if (!merged.length || p.time > merged[merged.length - 1].time) merged.push(p);
+  }
+  const first = [...routes].sort((a, b) => a.points[0].time - b.points[0].time)[0];
+  return {
+    name: routes.length > 1 ? `${first.name} + ${routes.length - 1} more` : first.name,
+    points: merged,
+    hasTimes: true,
+    droppedPoints: routes.reduce((n, r) => n + r.droppedPoints, 0) + points.length - merged.length,
+    device: first.device,
+  };
 };

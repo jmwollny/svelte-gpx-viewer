@@ -7,6 +7,7 @@ import {
   gpmfToRoute,
   gpsSamplesToPoints,
   isGoproVideo,
+  mergeGoproRoutes,
   readGoproRoute,
   readGoproSync,
 } from '../../src/lib/gopro.js';
@@ -193,10 +194,36 @@ describe('readGoproSync', () => {
     expect(sync.method).toBe('camera-clock');
     expect(sync.duration).toBeCloseTo(3.003, 3);
     // 43 s before the GPS time the camera logged for this clip (23:42:08Z): the camera clock is a rough guide
-    expect(sync.syncPoints).toEqual([{ videoTime: 0, rideTime: Date.parse('2019-11-18T23:41:25Z'), rate: 1 }]);
+    expect(sync.rideStart).toBe(Date.parse('2019-11-18T23:41:25Z'));
   });
 
   it('still rejects a video with no GoPro telemetry', async () => {
     await expect(readGoproSync(fixtureFile('gopro/no-telemetry.mp4'), { timeZone: 'UTC' })).rejects.toThrow('no GoPro telemetry');
+  });
+});
+
+describe('mergeGoproRoutes', () => {
+  const r = (name, times, dropped = 0) => ({
+    name,
+    device: 'HERO9 Black',
+    droppedPoints: dropped,
+    points: times.map((time, i) => ({ lon: i, lat: 0, ele: 0, speed: 1, time, videoTime: i })),
+  });
+
+  it('joins chapters in time order, named after the first', () => {
+    const merged = mergeGoproRoutes([r('GX020001', [5000, 6000]), r('GX010001', [1000, 2000], 3)]);
+    expect(merged.name).toBe('GX010001 + 1 more');
+    expect(merged.points.map((p) => p.time)).toEqual([1000, 2000, 5000, 6000]);
+    expect(merged).toMatchObject({ hasTimes: true, device: 'HERO9 Black', droppedPoints: 3 });
+  });
+
+  it('drops overlapping points so time keeps going forward', () => {
+    const merged = mergeGoproRoutes([r('A', [1000, 2000, 3000]), r('B', [3000, 4000])]);
+    expect(merged.points.map((p) => p.time)).toEqual([1000, 2000, 3000, 4000]);
+    expect(merged.droppedPoints).toBe(1);
+  });
+
+  it('keeps a single route’s name', () => {
+    expect(mergeGoproRoutes([r('GX010001', [1, 2])]).name).toBe('GX010001');
   });
 });

@@ -1,25 +1,42 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import AttachVideo from '../../src/components/sync/AttachVideo.svelte';
-import { chooseFile, createFakePlayer } from '../helpers/ui.js';
+import { createFakePlayer } from '../helpers/ui.js';
 
 const input = () => document.querySelector('input[type=file]');
-const fakePlayer = () => ({ ...createFakePlayer(), attachVideo: vi.fn().mockResolvedValue('gps') });
+const fakePlayer = () => ({
+  ...createFakePlayer(),
+  attachVideo: vi.fn().mockResolvedValue(['gps']),
+  detachVideos: vi.fn(),
+});
+const choose = (files) => {
+  Object.defineProperty(input(), 'files', { value: files, configurable: true });
+  return fireEvent.change(input());
+};
 
 describe('AttachVideo', () => {
-  it('adds the chosen GoPro clip to the ride', async () => {
+  it('adds all the chosen clips to the ride, such as every chapter of a recording', async () => {
     const player = fakePlayer();
     render(AttachVideo, { player });
-    expect(screen.getByText('Add GoPro video')).toBeTruthy();
+    expect(screen.getByText('Add GoPro videos')).toBeTruthy();
     expect(input().getAttribute('accept')).toBe('.mp4,.lrv');
-    const file = { name: 'GX010001.MP4' };
-    await chooseFile(input(), file);
-    expect(player.attachVideo).toHaveBeenCalledWith(file);
+    expect(input().multiple).toBe(true);
+    const files = [{ name: 'GX010001.MP4' }, { name: 'GX020001.MP4' }];
+    await choose(files);
+    expect(player.attachVideo).toHaveBeenCalledWith(files);
   });
 
-  it('offers to change the video once one is added', () => {
-    render(AttachVideo, { player: fakePlayer(), hasVideo: true });
-    expect(screen.getByText('Change GoPro video')).toBeTruthy();
+  it('offers to change or remove the videos once some are added', async () => {
+    const player = fakePlayer();
+    render(AttachVideo, { player, clipCount: 2 });
+    expect(screen.getByText('Change GoPro videos')).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Remove videos' }));
+    expect(player.detachVideos).toHaveBeenCalledOnce();
+  });
+
+  it('has no Remove button before any videos are added', () => {
+    render(AttachVideo, { player: fakePlayer() });
+    expect(screen.queryByRole('button', { name: 'Remove videos' })).toBeNull();
   });
 
   it('is disabled without a timed ride', () => {
@@ -27,15 +44,17 @@ describe('AttachVideo', () => {
     expect(input().disabled).toBe(true);
   });
 
-  it('says why a clip could not be added', async () => {
+  it('says why clips could not be added', async () => {
     const alert = vi.fn();
     vi.stubGlobal('alert', alert);
     const player = fakePlayer();
-    player.attachVideo.mockRejectedValue(new Error('it was recorded 09:00–09:10, outside this ride'));
+    player.attachVideo.mockRejectedValue(new Error('GX020001.MP4: it was recorded 09:00–09:10, outside this ride'));
     render(AttachVideo, { player });
-    await chooseFile(input(), { name: 'GX010001.MP4' });
+    await choose([{ name: 'GX010001.MP4' }, { name: 'GX020001.MP4' }]);
     await waitFor(() =>
-      expect(alert).toHaveBeenCalledWith('Could not add GX010001.MP4: it was recorded 09:00–09:10, outside this ride')
+      expect(alert).toHaveBeenCalledWith(
+        'Could not add GX010001.MP4, GX020001.MP4: GX020001.MP4: it was recorded 09:00–09:10, outside this ride'
+      )
     );
   });
 });

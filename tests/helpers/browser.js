@@ -32,7 +32,7 @@ export const createFakeMap = () => {
  * `advance(seconds)` moves the playhead as playback would (no event), and
  * `end()` fires 'ended'.
  */
-export const createFakeVideo = ({ duration = 600 } = {}) => {
+export const createFakeVideo = ({ duration = 600, deferLoad = false } = {}) => {
   const video = new EventTarget();
   let time = 0;
   Object.assign(video, {
@@ -66,6 +66,25 @@ export const createFakeVideo = ({ duration = 600 } = {}) => {
       video.dispatchEvent(new Event('seeked'));
     },
   });
+  // Loading a new source pauses playback and rewinds, then reports its
+  // metadata. With `{ deferLoad: true }` the test fires 'loadedmetadata'
+  // itself via `finishLoading()`, as a real video loads asynchronously.
+  let src = '';
+  video.sources = [];
+  Object.defineProperty(video, 'src', {
+    get: () => src,
+    set: (value) => {
+      src = value;
+      video.sources.push(value);
+      time = 0;
+      if (!video.paused) {
+        video.paused = true;
+        video.dispatchEvent(new Event('pause'));
+      }
+      if (!deferLoad) video.dispatchEvent(new Event('loadedmetadata'));
+    },
+  });
+  video.finishLoading = () => video.dispatchEvent(new Event('loadedmetadata'));
   return video;
 };
 

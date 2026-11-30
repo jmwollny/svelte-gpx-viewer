@@ -16,6 +16,7 @@ const goproRoute = () => ({
   name: 'GX010001',
   hasTimes: true,
   droppedPoints: 0,
+  videoDuration: 200,
   points: ride.coords.map(([lon, lat], i) => ({
     lon,
     lat,
@@ -60,7 +61,16 @@ afterEach(() => {
 
 describe('loading a GoPro video', () => {
   it('keeps the video for playing beside the map', () => {
-    expect(route().video).toEqual({ url: 'blob:GX010001.MP4', name: 'GX010001.MP4', syncedBy: 'gps' });
+    expect(route().videos).toEqual([
+      {
+        url: 'blob:GX010001.MP4',
+        name: 'GX010001.MP4',
+        syncedBy: 'gps',
+        duration: 200,
+        rideStart: R0 - FIRST_FIX * 1000,
+        offset: 0,
+      },
+    ]);
   });
 
   it('syncs automatically: video 0:00 is 12 s before the first GPS fix', () => {
@@ -170,7 +180,7 @@ describe('when the video goes away', () => {
     player.setVideoElement(video);
     await player.loadFile(gpxFile('ride.gpx', makeRide({ count: 10 }).text));
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:GX010001.MP4');
-    expect(route().video).toBeNull();
+    expect(route().videos).toEqual([]);
     // Old video events no longer reach the player
     video.play();
     video.advance(30);
@@ -182,6 +192,6 @@ describe('when the video goes away', () => {
   it('gives a newly loaded video its own URL', async () => {
     await player.loadFile(videoFile('GX020001.MP4'));
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:GX010001.MP4');
-    expect(route().video).toEqual({ url: 'blob:GX020001.MP4', name: 'GX020001.MP4', syncedBy: 'gps' });
+    expect(route().videos.map((v) => v.url)).toEqual(['blob:GX020001.MP4']);
   });
 });

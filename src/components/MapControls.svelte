@@ -27,19 +27,20 @@
     realTime = state.realTime;
     loaded = state.coords.length > 0;
     hasTimes = state.timestamps.length > 1;
-    hasVideo = state.video !== null;
+    hasVideo = state.videos.length > 0;
   });
 
-  // A GPX file, or a GoPro video (.MP4 / .LRV) to use the GPS it recorded
+  // A GPX file, or GoPro videos (.MP4 / .LRV, e.g. all the chapters of a
+  // recording) to use the GPS they recorded
   let loading = false;
   const openFile = async (e) => {
-    const file = e.detail[0];
-    if (!file) return;
+    const chosen = e.detail;
+    if (!chosen?.length) return;
     loading = true;
     try {
-      await player.loadFile(file);
+      await player.loadFile(chosen.length === 1 ? chosen[0] : chosen);
     } catch (err) {
-      alert(`Could not load ${file.name}: ${err.message}`);
+      alert(`Could not load ${chosen.map((f) => f.name).join(', ')}: ${err.message}`);
     } finally {
       loading = false;
     }
@@ -76,6 +77,7 @@
     labelText={loading ? 'Loading…' : 'Load GPX / GoPro'}
     disableLabelChanges
     disabled={loading}
+    multiple
     accept={['.gpx', '.mp4', '.lrv']}
     {files}
     on:change={openFile}

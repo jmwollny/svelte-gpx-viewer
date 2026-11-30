@@ -20,7 +20,7 @@ const clip = (name = 'GX010001.MP4') => ({ name, size: 1 });
 // A 10-minute ride at 1 Hz; the clip starts 2 minutes in and runs 3 minutes
 const karoo = makeRide({ count: 600 });
 const CLIP_START = R0 + 120000;
-const gpsSync = { method: 'gps', syncPoints: [{ videoTime: 0, rideTime: CLIP_START, rate: 1 }], duration: 180 };
+const gpsSync = { method: 'gps', rideStart: CLIP_START, duration: 180 };
 
 let map;
 let player;
@@ -43,11 +43,13 @@ afterEach(() => {
 
 describe('adding a GoPro clip to a Karoo ride', () => {
   it('keeps the Karoo ride as the route and places the clip by its GPS time', async () => {
-    expect(await player.attachVideo(clip())).toBe('gps');
+    expect(await player.attachVideo(clip())).toEqual(['gps']);
     const s = route();
     expect(s.coords).toEqual(karoo.coords);
-    expect(s.video).toEqual({ url: 'blob:GX010001.MP4', name: 'GX010001.MP4', syncedBy: 'gps' });
-    expect(s.syncPoints).toEqual(gpsSync.syncPoints);
+    expect(s.videos).toEqual([
+      { url: 'blob:GX010001.MP4', name: 'GX010001.MP4', syncedBy: 'gps', duration: 180, rideStart: CLIP_START, offset: 0 },
+    ]);
+    expect(s.syncPoints).toEqual([{ videoTime: 0, rideTime: CLIP_START, rate: 1 }]);
     expect(s.realTime).toBe(true);
     expect(s.paused).toBe(true);
     // Video 0:00 shows the Karoo ride 2 minutes in
@@ -63,8 +65,8 @@ describe('adding a GoPro clip to a Karoo ride', () => {
 
   it('says when it fell back to the camera clock', async () => {
     readGoproSync.mockResolvedValue({ ...gpsSync, method: 'camera-clock' });
-    expect(await player.attachVideo(clip())).toBe('camera-clock');
-    expect(route().video.syncedBy).toBe('camera-clock');
+    expect(await player.attachVideo(clip())).toEqual(['camera-clock']);
+    expect(route().videos[0].syncedBy).toBe('camera-clock');
   });
 
   it('lets the clip drive the map along the Karoo track', async () => {
@@ -76,27 +78,27 @@ describe('adding a GoPro clip to a Karoo ride', () => {
   });
 
   it('refuses a clip recorded outside the ride, showing both times', async () => {
-    readGoproSync.mockResolvedValue({ ...gpsSync, syncPoints: [{ videoTime: 0, rideTime: R0 + 86400000, rate: 1 }] });
+    readGoproSync.mockResolvedValue({ ...gpsSync, rideStart: R0 + 86400000 });
     await expect(player.attachVideo(clip())).rejects.toThrow(/recorded 11:00:00–11:03:00, outside this ride \(11:00:00–11:09:59\)/);
-    expect(route().video).toBeNull();
+    expect(route().videos).toEqual([]);
   });
 
   it('accepts a clip that only overlaps the start or end of the ride', async () => {
-    readGoproSync.mockResolvedValue({ ...gpsSync, syncPoints: [{ videoTime: 0, rideTime: R0 - 60000, rate: 1 }] });
-    await expect(player.attachVideo(clip())).resolves.toBe('gps');
+    readGoproSync.mockResolvedValue({ ...gpsSync, rideStart: R0 - 60000 });
+    await expect(player.attachVideo(clip())).resolves.toEqual(['gps']);
   });
 
   it('replaces an earlier clip', async () => {
     await player.attachVideo(clip('GX010001.MP4'));
     await player.attachVideo(clip('GX020001.MP4'));
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:GX010001.MP4');
-    expect(route().video.name).toBe('GX020001.MP4');
+    expect(route().videos.map((v) => v.name)).toEqual(['GX020001.MP4']);
   });
 
   it('is cleared by loading another ride', async () => {
     await player.attachVideo(clip());
     await player.loadFile(gpxFile('next.gpx', makeRide({ count: 20 }).text));
-    expect(route().video).toBeNull();
+    expect(route().videos).toEqual([]);
   });
 
   it('needs a ride with timestamps first', async () => {

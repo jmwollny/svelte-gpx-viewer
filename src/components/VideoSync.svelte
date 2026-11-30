@@ -18,6 +18,8 @@
   $: rideEnd = timestamps[timestamps.length - 1];
   $: hasTimes = timestamps.length > 1;
   $: enabled = hasTimes && $routeStore.realTime;
+  $: videos = $routeStore.videos;
+  $: byCameraClock = videos.filter((v) => v.syncedBy === 'camera-clock').map((v) => v.name);
 
   // A string copy of the sync points. Svelte only re-runs statements that
   // depend on it when its content changes, not on every store update, so
@@ -34,7 +36,7 @@
   $: parseRide = (text) => clockTimeNearRide(text, rideStart, rideEnd, timeZone);
 </script>
 
-<AttachVideo {player} disabled={!hasTimes} hasVideo={!!$routeStore.video} />
+<AttachVideo {player} disabled={!hasTimes} clipCount={videos.length} />
 
 <VideoClock {enabled} {timeZone} />
 
@@ -42,15 +44,18 @@
   <p class="hint">Load a GPX file with timestamps to sync it to a video.</p>
 {:else if !$routeStore.realTime}
   <p class="hint">Turn on Real-time to sync the map to video time.</p>
-{:else if $routeStore.video?.syncedBy === 'camera-clock'}
+{:else if byCameraClock.length}
   <p class="hint warning">
-    {$routeStore.video.name} had no GPS fix, so it was placed using the camera's clock, which
-    can be off by seconds or more. Check it against the map and nudge the sync point below.
+    {byCameraClock.join(', ')} had no GPS fix, so {byCameraClock.length > 1 ? 'they were' : 'it was'}
+    placed using the camera's clock, which can be off by seconds or more. Check against the map
+    and nudge the sync {byCameraClock.length > 1 ? 'points' : 'point'} below.
   </p>
-{:else if $routeStore.video}
+{:else if videos.length}
   <p class="hint">
-    Synced to {$routeStore.video.name} automatically, from the GPS clock it recorded. Only
-    change the sync points below if something looks off.
+    Synced to {videos.length > 1 ? `${videos.length} clips` : videos[0].name} automatically, from
+    the GPS clock {videos.length > 1 ? 'they' : 'it'} recorded{videos.length > 1
+      ? ', one sync point per clip'
+      : ''}. Only change the sync points below if something looks off.
   </p>
 {:else}
   <p class="hint">

@@ -43,7 +43,7 @@ describe('MapControls', () => {
   it('locks Real-time on while a video is the clock', async () => {
     render(MapControls, { player: createFakePlayer() });
     setLoadedRide();
-    routeStore.update((s) => ({ ...s, video: { url: 'blob:x', name: 'GX010001.MP4' } }));
+    routeStore.update((s) => ({ ...s, videos: [{ url: 'blob:x', name: 'GX010001.MP4', syncedBy: 'gps', duration: 60, rideStart: 0, offset: 0 }] }));
     await tick();
     expect(screen.getByLabelText('Real-time').checked).toBe(true);
     expect(screen.getByLabelText('Real-time').disabled).toBe(true);
