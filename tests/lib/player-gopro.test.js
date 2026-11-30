@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
 import { createPlayer } from '../../src/lib/player.js';
 import { routeStore } from '../../src/stores/routeStore.js';
+import { settingsStore } from '../../src/stores/settingsStore.js';
 import { fileBaseName, gpmfToRoute, readGoproRoute } from '../../src/lib/gopro.js';
 import { createFakeMap, installFrameClock } from '../helpers/browser.js';
 import { syncPointsFromVideo } from '../../src/lib/sync.js';
@@ -81,6 +82,18 @@ describe('loading a GoPro video', () => {
     await expect(player.loadFile(fixtureFile('gopro/no-telemetry.mp4', 'holiday.mp4'))).rejects.toThrow(
       'no GoPro telemetry'
     );
+  });
+
+  it('does not change the elevation choice for a GPX file', async () => {
+    settingsStore.update((s) => ({ ...s, elevationSource: 'file' }));
+    await player.loadFile(gpxFile('ride.gpx', makeRide({ count: 10 }).text));
+    expect(get(settingsStore).elevationSource).toBe('file');
+  });
+
+  it('leaves the elevation choice alone when a video cannot be loaded', async () => {
+    settingsStore.update((s) => ({ ...s, elevationSource: 'file' }));
+    await expect(player.loadFile(fixtureFile('gopro/hero8-no-fix.mp4', 'GX010002.MP4'))).rejects.toThrow();
+    expect(get(settingsStore).elevationSource).toBe('file');
   });
 
   it('still reads GPX files as GPX', async () => {

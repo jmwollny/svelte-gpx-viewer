@@ -4,6 +4,7 @@ import { get } from 'svelte/store';
 import { createPlayer } from '../../src/lib/player.js';
 import { routeStore } from '../../src/stores/routeStore.js';
 import { clockStore } from '../../src/stores/clockStore.js';
+import { settingsStore } from '../../src/stores/settingsStore.js';
 import { readGoproRoute, readGoproSync } from '../../src/lib/gopro.js';
 import { createFakeMap, createFakeVideo, installFrameClock } from '../helpers/browser.js';
 import { RIDE_START as R0, gpxFile, makeRide } from '../helpers/gpx.js';
@@ -65,7 +66,10 @@ afterEach(() => {
 });
 
 describe('loading the chapters of a recording', () => {
-  beforeEach(() => player.loadFile(chapters()));
+  beforeEach(() => {
+    settingsStore.update((s) => ({ ...s, elevationSource: 'file' })); // chosen before
+    return player.loadFile(chapters());
+  });
 
   it('joins their GPS into one route, in time order', () => {
     expect(route().name).toBe('GX010001 + 1 more');
@@ -83,6 +87,10 @@ describe('loading the chapters of a recording', () => {
       { videoTime: 0, rideTime: R0, rate: 1 },
       { videoTime: 100, rideTime: CH2_START, rate: 1 },
     ]);
+  });
+
+  it('switches elevation to map terrain', () => {
+    expect(get(settingsStore).elevationSource).toBe('terrain');
   });
 
   it('refuses a mix of GPX and video files', async () => {
@@ -195,6 +203,19 @@ describe('adding chapters to a Karoo ride', () => {
         ? { method: 'gps', rideStart: R0 + 60000, duration: 100 }
         : { method: 'camera-clock', rideStart: R0 + 161000, duration: 100 }
     );
+  });
+
+  it('switches elevation to map terrain, as the Karoo altimeter drifts too', async () => {
+    settingsStore.update((s) => ({ ...s, elevationSource: 'file' }));
+    await player.attachVideo(chapters());
+    expect(get(settingsStore).elevationSource).toBe('terrain');
+  });
+
+  it('leaves the elevation choice alone if the clips cannot be added', async () => {
+    settingsStore.update((s) => ({ ...s, elevationSource: 'file' }));
+    readGoproSync.mockRejectedValue(new Error('no GoPro telemetry'));
+    await expect(player.attachVideo(chapters())).rejects.toThrow();
+    expect(get(settingsStore).elevationSource).toBe('file');
   });
 
   it('plays them in order along the ride, each placed by its own sync', async () => {

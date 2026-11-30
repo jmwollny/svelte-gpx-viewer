@@ -11,6 +11,7 @@
 import { routeStore } from '../stores/routeStore.js';
 import { clockStore } from '../stores/clockStore.js';
 import { terrainStore } from '../stores/terrainStore.js';
+import { settingsStore } from '../stores/settingsStore.js';
 import { parseGpx } from './gpx.js';
 import { isGoproVideo, mergeGoproRoutes, readGoproRoute, readGoproSync } from './gopro.js';
 import { buildPlaylist, clipAt, playlistSyncPoints } from './playlist.js';
@@ -550,6 +551,12 @@ export const createPlayer = (getMap) => {
     return results;
   };
 
+  // GoPro altitude (and a Karoo's barometric one) can be tens of metres out,
+  // so loading video switches the elevation readout to map terrain. The
+  // choice can still be changed back afterwards.
+  const useTerrainElevation = () =>
+    settingsStore.update((s) => ({ ...s, elevationSource: 'terrain' }));
+
   // After the playlist changes: put its first clip in the video element, and
   // show the map at the start of the video until it plays
   const cueVideos = () => {
@@ -630,6 +637,7 @@ export const createPlayer = (getMap) => {
     // The terrain under the new start may not have loaded yet; MapView's
     // 'idle' event calls refreshTerrain once it has.
     refreshTerrain();
+    if (fromVideo) useTerrainElevation();
     if (videos.length) {
       cueVideos(); // wait for the video rather than play on the map's clock
     } else {
@@ -679,6 +687,7 @@ export const createPlayer = (getMap) => {
       realTime: true,
       ...defaultView(true),
     });
+    useTerrainElevation();
     cueVideos();
     return syncs.map((sync) => sync.method);
   };
