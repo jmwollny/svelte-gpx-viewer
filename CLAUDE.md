@@ -15,6 +15,7 @@ There is no linter or type checking.
 ## Rules
 
 - When adding or changing code, add or update a test.
+- Metric units only: km/h for speed, metres for elevation, km for distance. No imperial units or unit toggle.
 - Never put real ride data in the repo or tests. GPX files reveal where rides start; tests use synthetic rides from `tests/helpers/gpx.js`.
 - Svelte 3 syntax (`export let`, `$:`, `on:event`), not runes. The test tooling is pinned to the last versions that support Svelte 3: Vitest 0.34, Vite 4, vite-plugin-svelte 2, Testing Library 4. Don't upgrade them without upgrading Svelte.
 
