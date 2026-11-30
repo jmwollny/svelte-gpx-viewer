@@ -3,6 +3,7 @@
   import { routeStore } from './stores/routeStore.js';
   import { overlayStore } from './stores/overlayStore.js';
   import { createPlayer } from './lib/player.js';
+  import ElevationSource from './components/ElevationSource.svelte';
   import MapControls from './components/MapControls.svelte';
   import MapView from './components/MapView.svelte';
   import OverlayHint from './components/OverlayHint.svelte';
@@ -19,6 +20,10 @@
 
   let map; // set by MapView once it has created the map
   const player = createPlayer(() => map);
+
+  // Terrain heights are only known once the map's tiles load, so re-read the
+  // height under the marker whenever the map settles.
+  $: if (map) map.on('idle', player.refreshTerrain);
 </script>
 
 <Shortcuts {player} />
@@ -34,6 +39,7 @@
     </PanelSection>
     <PanelSection title="Ride">
       <ProgressInfo />
+      <ElevationSource />
     </PanelSection>
     <PanelSection title="Video sync">
       <!-- Rebuilt for each loaded file, so half-typed fields don't carry over -->

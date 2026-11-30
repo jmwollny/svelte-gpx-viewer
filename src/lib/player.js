@@ -10,6 +10,7 @@
 
 import { routeStore } from '../stores/routeStore.js';
 import { clockStore } from '../stores/clockStore.js';
+import { terrainStore } from '../stores/terrainStore.js';
 import { parseGpx } from './gpx.js';
 import { indexAtTime, positionAtTime } from './timeline.js';
 import { pointSpeeds } from './metrics.js';
@@ -54,6 +55,28 @@ export const createPlayer = (getMap) => {
     update({ paused: true });
   };
 
+  // Ground height under the marker, from the map's elevation model. Only
+  // written when it changes by a tenth of a metre, as this runs every frame.
+  let terrainElevation = null;
+  const refreshTerrain = () => {
+    const map = getMap();
+    const lngLat = layer.markerPosition();
+    const value =
+      map && lngLat && typeof map.queryTerrainElevation === 'function'
+        ? map.queryTerrainElevation(lngLat, { exaggerated: false })
+        : null;
+    const elevation = Number.isFinite(value) ? Math.round(value * 10) / 10 : null;
+    if (elevation !== terrainElevation) {
+      terrainElevation = elevation;
+      terrainStore.set({ elevation });
+    }
+  };
+
+  const moveMarker = (lngLat) => {
+    layer.setMarker(lngLat);
+    refreshTerrain();
+  };
+
   // Video time for what the map shows now. Worked out again from the point
   // index if the map was moved some other way (step playback, mode switch).
   const syncedVideoTime = () => {
@@ -70,7 +93,7 @@ export const createPlayer = (getMap) => {
   const showPoint = (index) => {
     const lngLat = state.coords[index];
     layer.drawTo(index);
-    layer.setMarker(lngLat);
+    moveMarker(lngLat);
     easeCamera(getMap(), lngLat, state, STEP_DURATION);
     return lngLat;
   };
@@ -86,7 +109,7 @@ export const createPlayer = (getMap) => {
     if (index !== state.position) {
       update({ position: index, longLat: state.coords[index] });
     }
-    layer.setMarker(lngLat);
+    moveMarker(lngLat);
     followCamera(getMap(), lngLat, state);
     return rideTime;
   };
@@ -156,7 +179,7 @@ export const createPlayer = (getMap) => {
     // In real-time mode the marker is already at the interpolated position
     if (!hasRoute() || wasRealTime) return;
     const lngLat = state.coords[state.position];
-    layer.setMarker(lngLat);
+    moveMarker(lngLat);
     easeCamera(getMap(), lngLat, state);
   };
 
@@ -280,11 +303,15 @@ export const createPlayer = (getMap) => {
     });
     layer.setRoute(coords);
     resetCamera(getMap(), coords[0], state);
+    // The terrain under the new start may not have loaded yet; MapView's
+    // 'idle' event calls refreshTerrain once it has.
+    refreshTerrain();
     start();
   };
 
   return {
     loadGpxFile,
+    refreshTerrain,
     togglePause,
     stop,
     restart,

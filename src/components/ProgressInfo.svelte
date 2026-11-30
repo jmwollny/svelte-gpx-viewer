@@ -1,11 +1,11 @@
 <script>
   import { routeStore } from '../stores/routeStore.js';
+  import { statsStore } from '../stores/statsStore.js';
   import { formatClock } from '../lib/timecode.js';
 
-  $: ({ position, longLat, zoom, pitch, timestamps, elevations, speeds, timeZone } = $routeStore);
+  $: ({ position, longLat, zoom, pitch, timestamps, timeZone } = $routeStore);
+  $: ({ speed, elevation } = $statsStore);
   $: pointCount = $routeStore.coords.length;
-  $: elevation = elevations[position] ?? null;
-  $: speed = speeds[position] ?? null;
 
   const formatCount = (n) => n.toLocaleString();
   const formatSpeed = (metresPerSecond) =>

@@ -9,10 +9,12 @@ import { installFrameClock } from '../helpers/browser.js';
 import { gpxFile, makeRide, RIDE_START } from '../helpers/gpx.js';
 import { chooseFile } from '../helpers/ui.js';
 
-const mapbox = vi.hoisted(() => ({ resize: vi.fn() }));
+const mapbox = vi.hoisted(() => ({ resize: vi.fn(), handlers: {} }));
 vi.mock('mapbox-gl', () => ({
   Map: class {
-    on() {}
+    on(event, handler) {
+      mapbox.handlers[event] = handler;
+    }
     remove() {}
     resize() {
       mapbox.resize();
@@ -72,6 +74,11 @@ describe('speed and elevation on the map', () => {
     await press('o');
     expect(inOverlay()).toBe(true);
     expect(screen.getByTestId('ride-stats')).toBeTruthy();
+  });
+
+  it('re-reads the terrain height whenever the map settles', () => {
+    expect(typeof mapbox.handlers.idle).toBe('function');
+    expect(() => mapbox.handlers.idle()).not.toThrow();
   });
 
   it('is switched off from the Playback panel', async () => {

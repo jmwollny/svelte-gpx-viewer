@@ -24,17 +24,18 @@ Components call actions on one `player` object, which `App.svelte` creates and p
 
 ### Components (`src/components/`)
 
-- `App.svelte` (in `src/`): layout only, with the panels in the order Playback, Ride, Video sync, and the map with `RideStats` over it. It creates the player with `createPlayer(() => map)`, where `map` is bound from MapView.
+- `App.svelte` (in `src/`): layout only, with the panels in the order Playback, Ride, Video sync, and the map with `RideStats` over it. It creates the player with `createPlayer(() => map)`, where `map` is bound from MapView, and hooks the map's `idle` event to `player.refreshTerrain`.
   - It wraps `VideoSync` in `{#key $routeStore.loadId}`, so the sync panel's form state starts fresh for each loaded file.
   - Overlay mode adds `.overlay` to `#main`. The controls are hidden with CSS, not removed, so typed text survives, and the map fills the window.
 - `MapView`: creates the Mapbox map, terrain, and the sources/layers `route_in_progress` (red line) and `point` (red dot).
   - The map sits in a `.frame` (`data-testid="map"`) that also holds the default slot, for things laid over the map. Keep the Mapbox container itself empty; Mapbox warns otherwise.
   - The `fill` prop makes the frame fill the window, and the map is resized after layout changes.
   - Without a token it shows setup instructions instead.
-- `RideStats`: current speed (km/h) and elevation (m), laid over the map through MapView's slot, so they appear in overlay recordings. Hidden when `settingsStore.showStats` is off or the file has neither value.
+- `RideStats`: current speed (km/h) and elevation (m) from `statsStore`, laid over the map through MapView's slot, so they appear in overlay recordings. Hidden when `settingsStore.showStats` is off or there is neither value.
+- `ElevationSource`: radio buttons for `settingsStore.elevationSource` (Map terrain / GPS file), in the Ride panel.
 - `MapControls`: Play/Pause, Restart, Overlay, Load GPX (alerts if loading throws), camera buttons, Real-time checkbox, and the checkbox for speed and elevation on the map. Everything except Load GPX is disabled until a route is loaded. Real-time also needs timestamps.
 - `RouteSlider`: scrubber. `on:input` calls `player.stop()`; `on:change` calls `player.seek()`.
-- `ProgressInfo`: point, lat/long, speed, elevation, start/finish/elapsed.
+- `ProgressInfo`: point, lat/long, speed and elevation (from `statsStore`), start/finish/elapsed.
 - `VideoSync`: container for the sync panel. It works out `enabled` (timestamps present and real-time on), `points` and `active` (the point in force now), and passes them down.
   - `sync/VideoClock`: timecode and ride-clock readout.
   - `sync/SyncPointTable`: editable rows, with the active row highlighted.
@@ -47,7 +48,7 @@ Components call actions on one `player` object, which `App.svelte` creates and p
 
 ### Logic (`src/lib/`)
 
-- `player.js`: `createPlayer(getMap)`, the playback engine. Actions: `loadGpxFile`, `togglePause`, `stop`, `restart`, `seek`, `seekVideoTime`, `setSyncPoints`, `setTimeZone`, `setView`, `resetView`, `zoomBy`, `toggleRealTime`. It owns the animation loop and `videoTime`, and it is the only writer of `routeStore` and `clockStore`.
+- `player.js`: `createPlayer(getMap)`, the playback engine. Actions: `loadGpxFile`, `togglePause`, `stop`, `restart`, `seek`, `seekVideoTime`, `setSyncPoints`, `setTimeZone`, `setView`, `resetView`, `zoomBy`, `toggleRealTime`, `refreshTerrain`. It owns the animation loop and `videoTime`, and it is the only writer of `routeStore`, `clockStore` and `terrainStore`. Every marker move goes through `moveMarker`, which also re-reads the terrain height (`map.queryTerrainElevation(lngLat, { exaggerated: false })`, written only when it changes by 0.1 m or more).
 - `routeLayer.js`: draws the ridden line (`drawTo(index)`, which extends or trims) and the marker. It is a no-op until MapView's sources exist.
 - `camera.js`: `easeCamera` (buttons, step playback), `followCamera` (every frame in real-time mode), `resetCamera` (new route; clears rotation), `OVERVIEW`, and `defaultView(realTime)`. `defaultView` is the one starting view (zoom 17 in real-time mode, else 15; pitch 60), used on load, by Reset zoom (`player.resetView`) and when Real-time is switched. Keep those three in step through it.
 - `gpx.js`: `parseGpx(text)` reads every `trkpt` (or `rtept` as a fallback) by element name. It returns `{ name, points: [{lon, lat, ele, time, speed}], hasTimes, droppedPoints }`. Times are epoch ms. When `hasTimes` is true, every point has a time and times never decrease.
@@ -70,7 +71,9 @@ Components call actions on one `player` object, which `App.svelte` creates and p
 - `routeStore`: `loadId`, `name`, `coords` (`[lon, lat]`), `timestamps`, `elevations`, `speeds`, `position`, `longLat`, `paused` (starts true), `realTime`, `zoom`, `pitch`, `syncPoints`, `timeZone` (the ride clock's IANA zone, saved per ride; defaults to the browser's). A route is loaded when `coords.length > 0`. The per-point arrays are all the same length as `coords`, except `timestamps`, which is empty for untimed files.
 - `clockStore`: `{ videoTime, rideTime }`, set every frame in real-time mode. It is separate so per-frame updates only re-render the clock.
 - `overlayStore`: `true` in overlay mode. UI state, written by MapControls and Shortcuts.
-- `settingsStore`: display preferences (`showStats`), toggled from MapControls. It isn't saved yet. `initialSettings()` resets it.
+- `settingsStore`: display preferences `showStats` and `elevationSource` (`'terrain'` or `'file'`). It is saved to `localStorage` under `gpx-viewer:settings` on every change and loaded (via `normalizeSettings`) when the module is imported. `initialSettings()` gives the defaults.
+- `terrainStore`: `{ elevation }`, the ground height (m) under the marker from Mapbox's elevation model; null until the tiles there have loaded.
+- `statsStore`: derived `{ speed, elevation }` for the marker, with elevation from the chosen source. Components read stats from here, not straight from `routeStore`.
 - `initialRouteState()` and `initialClockState()` give the starting state, used by the tests.
 
 ## How playback works
@@ -92,7 +95,9 @@ Vitest with jsdom and `@testing-library/svelte`, configured in `vitest.config.js
   - `gpx.js`: `makeRide` (with optional stops), `makeUntimedRide`, `gpxFile`.
   - `browser.js`: `createFakeMap`, and `installFrameClock` (stubs `requestAnimationFrame` and `performance.now`; advance with `frames(n, ms)`).
   - `ui.js`: `createFakePlayer`, `setLoadedRide`, `chooseFile`, `typeAndCommit`.
-- `tests/setup.js` resets the stores and `localStorage` before each test, and restores mocks after.
+- `tests/setup.js` resets the stores and `localStorage` before each test, and restores mocks after. `localStorage` is cleared last, because resetting `settingsStore` saves it.
+- `createFakeMap()` has `queryTerrainElevation`; set `map.terrain = ([lon, lat]) => metres` to give the ground a shape.
+- To test loading saved settings, `vi.resetModules()` and import `settingsStore.js` again, since it reads `localStorage` on import.
 
 ## Gotchas
 
@@ -102,4 +107,5 @@ Vitest with jsdom and `@testing-library/svelte`, configured in `vitest.config.js
   - keep extra UI state, such as invalid flags, in a separate variable.
 - **Stale inputs in tests:** Carbon re-renders some inputs when `invalid` changes. Query a field again after an action instead of reusing the element.
 - **Time zones:** GPX and sync-point times are absolute (UTC epoch ms); only display and typed clock times use `routeStore.timeZone`. Always pass `timeZone` to `formatClock` / `clockTimeNearRide` when showing or reading the ride clock, or they fall back to the browser's zone.
+- **GPX elevation drifts:** Karoo `<ele>` values come from a barometric altimeter, which is offset by weather and calibration (one sample ride reads about 100 m high at the start and drifts 50 m). That's why the default elevation source is map terrain.
 - **Mapbox token:** the token is public by design (`pk.`) but should be restricted to your URLs in the Mapbox dashboard. It was committed in early history, so rotate it if that matters.

@@ -3,6 +3,7 @@ import { get } from 'svelte/store';
 import { createPlayer } from '../../src/lib/player.js';
 import { routeStore } from '../../src/stores/routeStore.js';
 import { clockStore } from '../../src/stores/clockStore.js';
+import { terrainStore } from '../../src/stores/terrainStore.js';
 import { indexAtTime } from '../../src/lib/timeline.js';
 import { DEFAULT_PITCH, DEFAULT_ZOOM, REALTIME_ZOOM, defaultView } from '../../src/lib/camera.js';
 import { createFakeMap, installFrameClock } from '../helpers/browser.js';
@@ -240,6 +241,54 @@ describe('step playback and the camera', () => {
     expect(route().zoom).toBe(DEFAULT_ZOOM + 1);
     player.setView({ pitch: 0, zoom: 12 });
     expect(map.lastMove()).toMatchObject({ kind: 'ease', zoom: 12, pitch: 0, center: map.marker() });
+  });
+});
+
+describe('terrain elevation under the marker', () => {
+  // A slope: 1 m higher for every 0.0001° north
+  const slope = ([, lat]) => (lat - 54.5) * 10000 + 30;
+  const terrain = () => get(terrainStore).elevation;
+
+  it('reads the ground height at the start of a new ride', async () => {
+    map.terrain = slope;
+    await load();
+    expect(terrain()).toBe(30);
+  });
+
+  it('follows the marker during real-time playback, between GPS points too', async () => {
+    map.terrain = slope;
+    await load();
+    clockHand.frames(1, 2500); // 2.5 s in: halfway between points 2 and 3
+    expect(terrain()).toBe(32.5);
+  });
+
+  it('is empty until the map’s terrain has loaded, then filled in when it settles', async () => {
+    await load();
+    expect(terrain()).toBeNull();
+    map.terrain = slope; // tiles arrive
+    player.refreshTerrain(); // what the map's 'idle' event calls
+    expect(terrain()).toBe(30);
+  });
+
+  it('asks for real heights, not the exaggerated 3D ones', async () => {
+    const query = vi.spyOn(map, 'queryTerrainElevation');
+    await load();
+    expect(query).toHaveBeenCalledWith(ride.coords[0], { exaggerated: false });
+  });
+
+  it('only updates the store when the height changes', async () => {
+    map.terrain = () => 42;
+    await load();
+    const seen = [];
+    const unsubscribe = terrainStore.subscribe((t) => seen.push(t.elevation));
+    clockHand.frames(30);
+    unsubscribe();
+    expect(seen).toEqual([42]); // just the value at subscription
+  });
+
+  it('is empty with no map', () => {
+    createPlayer(() => undefined).refreshTerrain();
+    expect(terrain()).toBeNull();
   });
 });
 

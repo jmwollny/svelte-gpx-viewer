@@ -12,6 +12,12 @@ export const createFakeMap = () => {
     panTo: (center, options) => moves.push({ kind: 'ease', center, ...options }),
     jumpTo: (options) => moves.push({ kind: 'jump', ...options }),
     resize: vi.fn(),
+    // Ground height from the elevation model; null where tiles haven't loaded.
+    // Tests set `terrain` to a function of [lon, lat].
+    terrain: () => null,
+    queryTerrainElevation(lngLat, options) {
+      return options?.exaggerated === false ? this.terrain(lngLat) : null;
+    },
     /** Coordinates of the line drawn so far */
     line: () => sources.route_in_progress?.geometry.coordinates ?? [],
     /** Marker position */

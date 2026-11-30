@@ -4,6 +4,8 @@ import { render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import ProgressInfo from '../../src/components/ProgressInfo.svelte';
 import { routeStore } from '../../src/stores/routeStore.js';
+import { settingsStore } from '../../src/stores/settingsStore.js';
+import { terrainStore } from '../../src/stores/terrainStore.js';
 import { setLoadedRide } from '../helpers/ui.js';
 
 const value = (label) => screen.getByText(label).nextElementSibling.textContent;
@@ -24,11 +26,16 @@ describe('ProgressInfo', () => {
       elevations: s.coords.map((_, i) => 100 + i),
       speeds: s.coords.map(() => 5),
     }));
+    terrainStore.set({ elevation: 31.6 });
     render(ProgressInfo);
     await tick();
     expect(value('Point')).toBe('10 / 60');
     expect(value('Lat, long')).toBe(`${ride.coords[9][1].toFixed(5)}, ${ride.coords[9][0].toFixed(5)}`);
     expect(value('Speed')).toBe('18.0 km/h');
+    expect(value('Elevation')).toBe('32 m'); // map terrain, the default
+
+    settingsStore.update((s) => ({ ...s, elevationSource: 'file' }));
+    await tick();
     expect(value('Elevation')).toBe('109 m');
   });
 

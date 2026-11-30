@@ -1,12 +1,10 @@
 <script>
   // Current speed and elevation, laid over the map (and so in the
   // recording). Large, high-contrast text so it reads at video size.
-  import { routeStore } from '../stores/routeStore.js';
   import { settingsStore } from '../stores/settingsStore.js';
+  import { statsStore } from '../stores/statsStore.js';
 
-  $: ({ position, speeds, elevations } = $routeStore);
-  $: speed = speeds[position] ?? null;
-  $: elevation = elevations[position] ?? null;
+  $: ({ speed, elevation } = $statsStore);
   $: visible = $settingsStore.showStats && (speed !== null || elevation !== null);
 </script>
 
