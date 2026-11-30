@@ -1,107 +1,94 @@
-# This repo is no longer maintained. Consider using `npm init vite` and selecting the `svelte` option or — if you want a full-fledged app framework — use [SvelteKit](https://kit.svelte.dev), the official application framework for Svelte.
+# GPX route viewer
 
----
+Animates a ride along a 3D terrain map, made to be recorded as an overlay for cycling videos. Load a GPX file from a bike computer (such as a Hammerhead Karoo), GoPro videos, or both. The map can follow the video frame by frame, with speed and elevation shown over it.
 
-# svelte app
+Everything runs in your browser. Files you load are read locally and never uploaded.
 
-This is a project template for [Svelte](https://svelte.dev) apps. It lives at https://github.com/sveltejs/template.
+## Features
 
-To create a new project based on this template using [degit](https://github.com/Rich-Harris/degit):
+- **Ride playback** on Mapbox's 3D terrain, with a marker that follows the ride's own timestamps, so stops and auto-pause don't throw it out of step.
+- **GoPro support** (HERO5 and later). It reads the GPS the camera records inside its videos. Only the index and telemetry are read, a few MB even from a 4 GB file.
+- **Video beside the map**: the clip plays above the map and drives it. Play, pause and scrub either one.
+- **Automatic sync**: clips are placed on a ride from the GPS time they recorded, so a GoPro clip lines up with a Karoo ride on its own.
+- **Several chapters in a row**: a recording split into GX01…, GX02… files plays as one, with the next chapter preloaded so there's no gap.
+- **Sync points for edited videos**: one per cut in your edit, each with its own playback rate for sped-up footage, plus nudge buttons to line things up.
+- **Speed and elevation overlay** on the map, in km/h and metres. Elevation comes from the map's terrain model by default, since barometric and GoPro altitudes can drift by tens of metres.
+- **Overlay mode**: hides the controls so the map fills the window, ready to record with OBS or a screen recorder.
+- **Ride clock time zone**, saved per ride, so clock times read correctly for rides filmed abroad.
 
-```bash
-npx degit sveltejs/template svelte-app
-cd svelte-app
-```
+## Getting started
 
-*Note that you will need to have [Node.js](https://nodejs.org) installed.*
+You need [Node.js](https://nodejs.org) 20.12 or later and a [Mapbox access token](https://account.mapbox.com/access-tokens/) (a free account is enough).
 
-
-## Get started
-
-Install the dependencies...
-
-```bash
-cd svelte-app
+```sh
 npm install
-```
-
-...then start [Rollup](https://rollupjs.org):
-
-```bash
+cp .env.example .env      # then put your token in .env: MAPBOX_TOKEN=pk....
 npm run dev
 ```
 
-Navigate to [localhost:8080](http://localhost:8080). You should see your app running. Edit a component file in `src`, save it, and reload the page to see your changes.
+Open http://localhost:8080.
 
-By default, the server will only respond to requests from localhost. To allow connections from other computers, edit the `sirv` commands in package.json to include the option `--host 0.0.0.0`.
+Restrict the token to your own URLs in the Mapbox dashboard. It's a public token, and it's included in the built page.
 
-If you're using [Visual Studio Code](https://code.visualstudio.com/) we recommend installing the official extension [Svelte for VS Code](https://marketplace.visualstudio.com/items?itemName=svelte.svelte-vscode). If you are using other editors you may need to install a plugin in order to get syntax highlighting and intellisense.
+## Using it
 
-## Building and running in production mode
+### A ride from a GPX file
 
-To create an optimised version of the app:
+1. **Load GPX / GoPro** and choose the `.gpx` file.
+2. Press **Play**. With **Real-time** on, the ride plays at its real speed; with it off, it runs through one point per frame.
+3. Drag **Position on route** to jump around, and use the **Camera** buttons to zoom, reset or see the whole area.
 
-```bash
-npm run build
-```
+### GoPro videos on their own
 
-You can run the newly built app with `npm run start`. This uses [sirv](https://github.com/lukeed/sirv), which is included in your package.json's `dependencies` so that the app will work when you deploy to platforms like [Heroku](https://heroku.com).
+1. **Load GPX / GoPro** and choose one or more `.MP4` files, such as every chapter of a recording. `.LRV` preview files work too and are much lighter.
+2. The GPS from the clips becomes the route, and the video plays above the map, already synced.
 
+The camera has to have **GPS switched on and locked**, which can take a few minutes outdoors. A clip filmed before the GPS locked has no usable position, and the app says so.
 
-## Single-page app mode
+### A Karoo ride with GoPro videos
 
-By default, sirv will only respond to requests that match files in `public`. This is to maximise compatibility with static fileservers, allowing you to deploy your app anywhere.
+1. Load the ride's `.gpx` file.
+2. In the **Video sync** panel, choose **Add GoPro videos** and select the clips from that ride.
+3. Each clip is placed on the ride by its own GPS time. If a clip's GPS never locked, it's placed by the camera's clock instead, and the panel asks you to check it.
 
-If you're building a single-page app (SPA) with multiple routes, sirv needs to be able to respond to requests for *any* path. You can make it so by editing the `"start"` command in package.json:
+The Karoo track stays the route, and the clips drive the map.
 
-```js
-"start": "sirv public --single"
-```
+### An edited video
 
-## Using TypeScript
+Editing software usually strips the telemetry, so for a finished edit you tell the app where each cut is. In the **Video sync** panel:
 
-This template comes with a script to set up a TypeScript development environment, you can run it immediately after cloning the template with:
+1. **Go to video time** of a cut in your edit.
+2. Under **Add a sync point**, fill in the video time (the clock button uses the current one) and the ride clock to show from there. Either type the time, or drag the route slider to the spot and use the pin button.
+3. Set **Rate** if that section is sped up (2 means twice as fast), then **Add sync point**.
+4. Use the **nudge** buttons to fine-tune whichever point is on screen.
 
-```bash
-node scripts/setupTypeScript.js
-```
+Sync points are saved in your browser for each ride.
 
-Or remove the script via:
+### Recording the overlay
 
-```bash
-rm scripts/setupTypeScript.js
-```
+1. Set up playback, then press **Overlay** (or **O**). The controls and video hide, and the map fills the window.
+2. Record the window with OBS or a screen recorder, then line the recording up with your edit.
 
-If you want to use `baseUrl` or `path` aliases within your `tsconfig`, you need to set up `@rollup/plugin-alias` to tell Rollup to resolve the aliases. For more info, see [this StackOverflow question](https://stackoverflow.com/questions/63427935/setup-tsconfig-path-in-svelte).
+| Key | In overlay mode |
+|---|---|
+| Space | Play / pause |
+| R | Restart |
+| O or Esc | Leave overlay mode |
 
-## Deploying to the web
+## Browser support
 
-### With [Vercel](https://vercel.com)
+Use a recent Chrome or Safari. GoPro's high-quality video modes use HEVC (H.265), which Safari and Chrome on a Mac can usually play and Firefox often can't. If a clip won't play, load its `.LRV` preview instead. The map still works without the video.
 
-Install `vercel` if you haven't already:
+## Development
 
-```bash
-npm install -g vercel
-```
+| Command | What it does |
+|---|---|
+| `npm run dev` | Build in watch mode and serve at http://localhost:8080 with live reload |
+| `npm run build` | Production build into `public/build/` |
+| `npm run start` | Serve `public/` (after a build) |
+| `npm test` | Run the test suite (Vitest) |
+| `npm run test:watch` | Re-run the tests on every change |
 
-Then, from within your project folder:
+It's built with Svelte 3, Mapbox GL JS, Carbon Components, and [gopro-telemetry](https://github.com/JuanIrache/gopro-telemetry) with mp4box for reading GoPro files. [CLAUDE.md](CLAUDE.md) describes the architecture, how playback works, and the project's conventions.
 
-```bash
-cd public
-vercel deploy --name my-project
-```
-
-### With [surge](https://surge.sh/)
-
-Install `surge` if you haven't already:
-
-```bash
-npm install -g surge
-```
-
-Then, from within your project folder:
-
-```bash
-npm run build
-surge public my-project.surge.sh
-```
+The tests use synthetic rides and public GoPro samples only. Don't commit real ride files: they reveal where rides start.
