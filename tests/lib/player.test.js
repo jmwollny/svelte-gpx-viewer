@@ -27,7 +27,7 @@ beforeEach(async () => {
   player = createPlayer(() => map);
 });
 
-const load = (text = ride.text, name = 'ride.gpx') => player.loadGpxFile(gpxFile(name, text));
+const load = (text = ride.text, name = 'ride.gpx') => player.loadFile(gpxFile(name, text));
 
 describe('loading a GPX file', () => {
   it('starts real-time playback from video 0:00 at the ride start', async () => {

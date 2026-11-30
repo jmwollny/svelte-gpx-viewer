@@ -28,19 +28,24 @@
     hasTimes = state.timestamps.length > 1;
   });
 
+  // A GPX file, or a GoPro video (.MP4 / .LRV) to use the GPS it recorded
+  let loading = false;
   const openFile = async (e) => {
     const file = e.detail[0];
     if (!file) return;
+    loading = true;
     try {
-      await player.loadGpxFile(file);
+      await player.loadFile(file);
     } catch (err) {
       alert(`Could not load ${file.name}: ${err.message}`);
+    } finally {
+      loading = false;
     }
   };
 </script>
 
 {#if !loaded}
-  <p class="hint">Load a GPX file to start.</p>
+  <p class="hint">Load a GPX file or a GoPro video to start.</p>
 {:else}
   <p class="hint">Overlay hides these controls so the map fills the window. Press O or Esc to leave it.</p>
 {/if}
@@ -66,9 +71,10 @@
   <FileUploaderButton
     size="field"
     kind={loaded ? 'tertiary' : 'primary'}
-    labelText="Load GPX"
+    labelText={loading ? 'Loading…' : 'Load GPX / GoPro'}
     disableLabelChanges
-    accept={['.gpx']}
+    disabled={loading}
+    accept={['.gpx', '.mp4', '.lrv']}
     {files}
     on:change={openFile}
   />

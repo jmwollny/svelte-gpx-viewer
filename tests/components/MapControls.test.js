@@ -14,12 +14,12 @@ const button = (name) => screen.getByRole('button', { name });
 const controls = ['Play', 'Restart', 'Overlay', 'Zoom in', 'Zoom out', 'Reset zoom', 'Show overview'];
 
 describe('MapControls', () => {
-  it('disables everything except Load GPX until a route is loaded', () => {
+  it('disables everything except Load until a route is loaded', () => {
     render(MapControls, { player: createFakePlayer() });
-    expect(screen.getByText('Load a GPX file to start.')).toBeTruthy();
+    expect(screen.getByText('Load a GPX file or a GoPro video to start.')).toBeTruthy();
     for (const name of controls) expect(button(name).disabled, name).toBe(true);
     expect(screen.getByLabelText('Real-time').disabled).toBe(true);
-    expect(screen.getByText('Load GPX')).toBeTruthy();
+    expect(screen.getByText('Load GPX / GoPro')).toBeTruthy();
     expect(document.querySelector('input[type=file]').disabled).toBe(false);
   });
 
@@ -29,7 +29,7 @@ describe('MapControls', () => {
     await tick();
     for (const name of controls) expect(button(name).disabled, name).toBe(false);
     expect(screen.getByLabelText('Real-time').disabled).toBe(false);
-    expect(screen.queryByText('Load a GPX file to start.')).toBeNull();
+    expect(screen.queryByText('Load a GPX file or a GoPro video to start.')).toBeNull();
   });
 
   it('keeps Real-time disabled for a file without timestamps', async () => {
@@ -97,16 +97,34 @@ describe('MapControls', () => {
     render(MapControls, { player });
     const file = gpxFile('ride.gpx', '<gpx/>');
     await chooseFile(document.querySelector('input[type=file]'), file);
-    expect(player.loadGpxFile).toHaveBeenCalledWith(file);
+    expect(player.loadFile).toHaveBeenCalledWith(file);
   });
 
   it('says why a file could not be loaded', async () => {
     const alert = vi.fn();
     vi.stubGlobal('alert', alert);
     const player = createFakePlayer();
-    player.loadGpxFile.mockRejectedValue(new Error('no track points found'));
+    player.loadFile.mockRejectedValue(new Error('no track points found'));
     render(MapControls, { player });
     await chooseFile(document.querySelector('input[type=file]'), gpxFile('bad.gpx', ''));
     await waitFor(() => expect(alert).toHaveBeenCalledWith('Could not load bad.gpx: no track points found'));
+  });
+
+  it('accepts GPX files and GoPro videos', () => {
+    render(MapControls, { player: createFakePlayer() });
+    expect(document.querySelector('input[type=file]').getAttribute('accept')).toBe('.gpx,.mp4,.lrv');
+  });
+
+  it('shows that a file is loading, and blocks a second load meanwhile', async () => {
+    const player = createFakePlayer();
+    let finishLoading;
+    player.loadFile.mockReturnValue(new Promise((resolve) => (finishLoading = resolve)));
+    render(MapControls, { player });
+    await chooseFile(document.querySelector('input[type=file]'), gpxFile('GX010001.MP4', ''));
+    expect(screen.getByText('Loading…')).toBeTruthy();
+    expect(document.querySelector('input[type=file]').disabled).toBe(true);
+    finishLoading();
+    await waitFor(() => expect(screen.getByText('Load GPX / GoPro')).toBeTruthy());
+    expect(document.querySelector('input[type=file]').disabled).toBe(false);
   });
 });

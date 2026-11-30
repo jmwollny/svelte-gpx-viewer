@@ -12,6 +12,7 @@ import { routeStore } from '../stores/routeStore.js';
 import { clockStore } from '../stores/clockStore.js';
 import { terrainStore } from '../stores/terrainStore.js';
 import { parseGpx } from './gpx.js';
+import { isGoproVideo, readGoproRoute } from './gopro.js';
 import { indexAtTime, positionAtTime } from './timeline.js';
 import { pointSpeeds } from './metrics.js';
 import {
@@ -265,17 +266,20 @@ export const createPlayer = (getMap) => {
     }
   };
 
-  // Reads a GPX file and starts playing it from the beginning, replacing any
-  // route already loaded: playback, camera, clock and sync points all reset.
-  // Throws an Error with a message for the user if the file can't be used,
-  // leaving the current route as it was.
-  const loadGpxFile = async (file) => {
-    const route = parseGpx(await file.text());
+  // Reads a route file and starts playing it from the beginning, replacing
+  // any route already loaded: playback, camera, clock and sync points all
+  // reset. A GPX file gives its track; a GoPro video (.MP4/.LRV) gives the GPS
+  // track the camera recorded. Throws an Error with a message for the user if
+  // the file can't be used, leaving the current route as it was.
+  const loadFile = async (file) => {
+    const route = isGoproVideo(file.name)
+      ? await readGoproRoute(file)
+      : parseGpx(await file.text());
     if (route.points.length === 0) {
       throw new Error('no track points found');
     }
     if (route.droppedPoints > 0) {
-      console.warn(`Dropped ${route.droppedPoints} points with a missing or out-of-order time`);
+      console.warn(`Dropped ${route.droppedPoints} points with no usable time or GPS fix`);
     }
 
     finish();
@@ -310,7 +314,7 @@ export const createPlayer = (getMap) => {
   };
 
   return {
-    loadGpxFile,
+    loadFile,
     refreshTerrain,
     togglePause,
     stop,

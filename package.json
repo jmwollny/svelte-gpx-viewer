@@ -29,7 +29,9 @@
     "vitest": "^0.34.6"
   },
   "dependencies": {
+    "gopro-telemetry": "^1.2.11",
     "mapbox-gl": "^3.4.0",
+    "mp4box": "^0.5.4",
     "sirv-cli": "^2.0.0"
   }
 }

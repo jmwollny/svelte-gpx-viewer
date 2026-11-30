@@ -6,7 +6,7 @@ import { makeRide } from './gpx.js';
 
 /** A player whose actions are all spies. */
 export const createFakePlayer = () => ({
-  loadGpxFile: vi.fn().mockResolvedValue(undefined),
+  loadFile: vi.fn().mockResolvedValue(undefined),
   togglePause: vi.fn(),
   stop: vi.fn(),
   restart: vi.fn(),

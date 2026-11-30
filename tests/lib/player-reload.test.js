@@ -24,7 +24,7 @@ beforeEach(async () => {
   player = createPlayer(() => map);
 
   // Load ride A and dirty every piece of state
-  await player.loadGpxFile(gpxFile('a.gpx', rideA.text));
+  await player.loadFile(gpxFile('a.gpx', rideA.text));
   frameClock.frames(30);
   player.setSyncPoints(
     [
@@ -41,7 +41,7 @@ beforeEach(async () => {
 });
 
 describe('loading ride B over ride A', () => {
-  beforeEach(() => player.loadGpxFile(gpxFile('b.gpx', rideB.text)));
+  beforeEach(() => player.loadFile(gpxFile('b.gpx', rideB.text)));
 
   it('replaces the route and bumps loadId', () => {
     expect(route()).toMatchObject({ loadId: 2, name: 'Ride B', position: 0 });
@@ -87,8 +87,8 @@ describe('loading ride B over ride A', () => {
 
 describe('loading ride A again', () => {
   it('restores only its saved sync points; everything else starts fresh', async () => {
-    await player.loadGpxFile(gpxFile('b.gpx', rideB.text));
-    await player.loadGpxFile(gpxFile('a.gpx', rideA.text));
+    await player.loadFile(gpxFile('b.gpx', rideB.text));
+    await player.loadFile(gpxFile('a.gpx', rideA.text));
     expect(route().loadId).toBe(3);
     expect(route().syncPoints.map((p) => p.videoTime)).toEqual([0, 60]);
     expect(route()).toMatchObject({ zoom: REALTIME_ZOOM, pitch: DEFAULT_PITCH, position: 0 });
@@ -98,7 +98,7 @@ describe('loading ride A again', () => {
 
 describe('loading a file without timestamps over a timed ride', () => {
   it('switches to untimed step playback with no sync', async () => {
-    await player.loadGpxFile(gpxFile('plain.gpx', makeUntimedRide(4)));
+    await player.loadFile(gpxFile('plain.gpx', makeUntimedRide(4)));
     expect(route()).toMatchObject({ realTime: false, timestamps: [], syncPoints: [], zoom: DEFAULT_ZOOM });
     frameClock.frames(10);
     expect(map.line()).toHaveLength(4);
@@ -111,7 +111,7 @@ describe('a failed load', () => {
     const before = route();
     const pending = frameClock.pending();
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    await expect(player.loadGpxFile(gpxFile('empty.gpx', '<gpx></gpx>'))).rejects.toThrow();
+    await expect(player.loadFile(gpxFile('empty.gpx', '<gpx></gpx>'))).rejects.toThrow();
     expect(route()).toBe(before);
     expect(frameClock.pending()).toBe(pending);
   });
