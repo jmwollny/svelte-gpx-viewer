@@ -25,7 +25,10 @@
       <RouteSlider {player} />
     </PanelSection>
     <PanelSection title="Video sync">
-      <VideoSync {player} />
+      <!-- Rebuilt for each loaded file, so half-typed fields don't carry over -->
+      {#key $routeStore.loadId}
+        <VideoSync {player} />
+      {/key}
     </PanelSection>
     <PanelSection title="Ride">
       <ProgressInfo />

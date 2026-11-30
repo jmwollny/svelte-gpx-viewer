@@ -1,15 +1,17 @@
 import { writable } from 'svelte/store';
+import { DEFAULT_PITCH, DEFAULT_ZOOM } from '../lib/camera.js';
 
 export const routeStore = writable({
+  loadId: 0, // goes up each time a GPX file is loaded; UI state keyed on it resets
   name: null, // route name from the GPX file
   coords: [], // [lon, lat] per GPS point
   timestamps: [], // ms since epoch, one per coordinate (empty if the file has no times)
   position: 0, // index into coords
   longLat: null, // coords[position], for display
-  paused: false,
+  paused: true,
   realTime: false,
-  zoom: 15,
-  pitch: 60,
+  zoom: DEFAULT_ZOOM,
+  pitch: DEFAULT_PITCH,
   // Video sync points, sorted by videoTime: [{ videoTime (s), rideTime (epoch ms), rate }]
   // See src/lib/sync.js
   syncPoints: []

@@ -2,6 +2,7 @@
 
 export const DEFAULT_ZOOM = 15;
 export const REALTIME_ZOOM = 17;
+export const DEFAULT_PITCH = 60;
 export const OVERVIEW = { pitch: 0, zoom: 12 };
 export const DETAIL = { pitch: 50, zoom: 15 };
 
@@ -29,4 +30,16 @@ export const easeCamera = (map, center, { zoom, pitch }, duration = EASE_DURATIO
 export const followCamera = (map, center, { zoom, pitch }) => {
   if (!map || !center) return;
   map.jumpTo({ center, zoom, pitch });
+};
+
+/**
+ * Moves the camera to `center` at once and clears any rotation, for a newly
+ * loaded route.
+ * @param {import('mapbox-gl').Map | undefined} map
+ * @param {[number, number] | null} center
+ * @param {{ zoom: number, pitch: number }} view
+ */
+export const resetCamera = (map, center, { zoom, pitch }) => {
+  if (!map || !center) return;
+  map.jumpTo({ center, zoom, pitch, bearing: 0 });
 };

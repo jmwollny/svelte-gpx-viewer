@@ -15,6 +15,9 @@
 const rideTimeInSegment = (point, videoTime) =>
   point.rideTime + (videoTime - point.videoTime) * point.rate * 1000;
 
+/** A playback rate typed by the user, or null if it can't be used. */
+export const parseRate = (value) => (Number.isFinite(value) && value > 0 ? value : null);
+
 /** One point: video 0:00 is the start of the ride, at normal speed. */
 export const defaultSyncPoints = (rideStart) => [{ videoTime: 0, rideTime: rideStart, rate: 1 }];
 

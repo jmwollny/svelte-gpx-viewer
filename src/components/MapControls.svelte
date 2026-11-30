@@ -14,11 +14,15 @@
 
   let paused;
   let realTime;
+  let loaded;
+  let hasTimes;
   let files = [];
 
   routeStore.subscribe(state => {
     paused = state.paused;
     realTime = state.realTime;
+    loaded = state.coords.length > 0;
+    hasTimes = state.timestamps.length > 1;
   });
 
   const openFile = async (e) => {
@@ -32,16 +36,22 @@
   };
 </script>
 
+{#if !loaded}
+  <p class="hint">Load a GPX file to start.</p>
+{/if}
+
 <div class="row">
   {#if paused}
-    <Button size="field" icon={PlayFilledAlt} on:click={player.togglePause}>Play</Button>
+    <Button size="field" icon={PlayFilledAlt} disabled={!loaded} on:click={player.togglePause}>Play</Button>
   {:else}
-    <Button size="field" icon={PauseFilled} on:click={player.togglePause}>Pause</Button>
+    <Button size="field" icon={PauseFilled} disabled={!loaded} on:click={player.togglePause}>Pause</Button>
   {/if}
-  <Button size="field" kind="secondary" icon={SkipBack} on:click={player.restart}>Restart</Button>
+  <Button size="field" kind="secondary" icon={SkipBack} disabled={!loaded} on:click={player.restart}>
+    Restart
+  </Button>
   <FileUploaderButton
     size="field"
-    kind="tertiary"
+    kind={loaded ? 'tertiary' : 'primary'}
     labelText="Load GPX"
     disableLabelChanges
     accept={['.gpx']}
@@ -52,16 +62,27 @@
 
 <div class="row camera">
   <span class="camera-label">Camera</span>
-  <Button size="field" kind="ghost" icon={ZoomIn} iconDescription="Zoom in" on:click={() => player.zoomBy(1)} />
-  <Button size="field" kind="ghost" icon={ZoomOut} iconDescription="Zoom out" on:click={() => player.zoomBy(-1)} />
-  <Button size="field" kind="ghost" icon={ZoomReset} iconDescription="Reset zoom" on:click={() => player.setView(DETAIL)} />
-  <Button size="field" kind="ghost" icon={ZoomOutArea} iconDescription="Show overview" on:click={() => player.setView(OVERVIEW)} />
+  <Button size="field" kind="ghost" icon={ZoomIn} iconDescription="Zoom in" disabled={!loaded} on:click={() => player.zoomBy(1)} />
+  <Button size="field" kind="ghost" icon={ZoomOut} iconDescription="Zoom out" disabled={!loaded} on:click={() => player.zoomBy(-1)} />
+  <Button size="field" kind="ghost" icon={ZoomReset} iconDescription="Reset zoom" disabled={!loaded} on:click={() => player.setView(DETAIL)} />
+  <Button size="field" kind="ghost" icon={ZoomOutArea} iconDescription="Show overview" disabled={!loaded} on:click={() => player.setView(OVERVIEW)} />
   <div class="realtime">
-    <Checkbox bind:checked={realTime} labelText="Real-time" on:change={() => player.toggleRealTime(realTime)} />
+    <!-- Real-time needs timestamps, so it is also off for files without them -->
+    <Checkbox
+      bind:checked={realTime}
+      labelText="Real-time"
+      disabled={!hasTimes}
+      on:change={() => player.toggleRealTime(realTime)}
+    />
   </div>
 </div>
 
 <style>
+  .hint {
+    font-size: 0.875rem;
+    color: var(--cds-text-02, #525252);
+    margin-bottom: 0.75rem;
+  }
   .row {
     display: flex;
     flex-wrap: wrap;

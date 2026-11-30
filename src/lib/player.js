@@ -22,11 +22,13 @@ import {
 import { loadSyncPoints, saveSyncPoints } from './syncStorage.js';
 import { createRouteLayer } from './routeLayer.js';
 import {
+  DEFAULT_PITCH,
   DEFAULT_ZOOM,
   REALTIME_ZOOM,
   STEP_DURATION,
   easeCamera,
   followCamera,
+  resetCamera,
 } from './camera.js';
 
 /**
@@ -229,8 +231,10 @@ export const createPlayer = (getMap) => {
     }
   };
 
-  // Reads a GPX file and starts playing it. Throws an Error with a message
-  // for the user if the file can't be used.
+  // Reads a GPX file and starts playing it from the beginning, replacing any
+  // route already loaded: playback, camera, clock and sync points all reset.
+  // Throws an Error with a message for the user if the file can't be used,
+  // leaving the current route as it was.
   const loadGpxFile = async (file) => {
     const route = parseGpx(await file.text());
     if (route.points.length === 0) {
@@ -240,24 +244,28 @@ export const createPlayer = (getMap) => {
       console.warn(`Dropped ${route.droppedPoints} points with a missing or out-of-order time`);
     }
 
-    stop();
+    finish();
     videoTime = null;
     clockStore.set({ videoTime: null, rideTime: null });
     const coords = route.points.map((p) => [p.lon, p.lat]);
     const timestamps = route.hasTimes ? route.points.map((p) => p.time) : [];
     update({
-      position: 0,
-      longLat: coords[0],
+      loadId: state.loadId + 1,
+      name: route.name || file.name,
       coords,
       timestamps,
+      position: 0,
+      longLat: coords[0],
       realTime: route.hasTimes,
-      name: route.name || file.name,
+      zoom: route.hasTimes ? REALTIME_ZOOM : DEFAULT_ZOOM,
+      pitch: DEFAULT_PITCH,
       // Reuse sync points saved for this ride, else start video 0:00 at the ride start
       syncPoints: route.hasTimes
         ? loadSyncPoints(timestamps) || defaultSyncPoints(timestamps[0])
         : [],
     });
     layer.setRoute(coords);
+    resetCamera(getMap(), coords[0], state);
     start();
   };
 
