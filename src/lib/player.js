@@ -12,6 +12,7 @@ import { routeStore } from '../stores/routeStore.js';
 import { clockStore } from '../stores/clockStore.js';
 import { parseGpx } from './gpx.js';
 import { indexAtTime, positionAtTime } from './timeline.js';
+import { pointSpeeds } from './metrics.js';
 import {
   defaultSyncPoints,
   normalizeSyncPoints,
@@ -120,17 +121,21 @@ export const createPlayer = (getMap) => {
     animation = requestAnimationFrame(tick);
   };
 
+  // Step playback: moves on one point per frame. `position` is always the
+  // point on screen, as in real-time mode.
   const startSteps = () => {
+    const last = state.coords.length - 1;
+    if (state.position >= last) {
+      // Pressing Play at the end starts again from the first point
+      update({ position: 0, longLat: showPoint(0) });
+    }
     const tick = () => {
-      const pos = state.position;
-      const lngLat = showPoint(pos);
-      if (pos >= state.coords.length - 1) {
-        update({ longLat: lngLat });
+      const next = state.position + 1;
+      update({ position: next, longLat: showPoint(next) });
+      if (next >= last) {
         finish();
         return;
       }
-      // `position` is the next point to draw
-      update({ position: pos + 1, longLat: lngLat });
       animation = requestAnimationFrame(tick);
     };
     mode = 'steps';
@@ -254,6 +259,8 @@ export const createPlayer = (getMap) => {
       name: route.name || file.name,
       coords,
       timestamps,
+      elevations: route.points.map((p) => p.ele),
+      speeds: pointSpeeds(route.points),
       position: 0,
       longLat: coords[0],
       realTime: route.hasTimes,

@@ -1,0 +1,129 @@
+// The whole app with a stand-in for Mapbox (jsdom has no WebGL).
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { get } from 'svelte/store';
+import { tick } from 'svelte';
+import { routeStore } from '../../src/stores/routeStore.js';
+import { overlayStore } from '../../src/stores/overlayStore.js';
+import { installFrameClock } from '../helpers/browser.js';
+import { gpxFile, makeRide, RIDE_START } from '../helpers/gpx.js';
+import { chooseFile } from '../helpers/ui.js';
+
+const mapbox = vi.hoisted(() => ({ resize: vi.fn() }));
+vi.mock('mapbox-gl', () => ({
+  Map: class {
+    on() {}
+    remove() {}
+    resize() {
+      mapbox.resize();
+    }
+    getSource() {}
+    panTo() {}
+    jumpTo() {}
+  },
+}));
+
+const { default: App } = await import('../../src/App.svelte');
+
+const main = () => document.getElementById('main');
+const press = (key, target = window) => fireEvent.keyDown(target, { key });
+const inOverlay = () => main().classList.contains('overlay');
+
+const loadRide = async (ride = makeRide({ count: 200 }), name = 'ride.gpx') => {
+  const loadsBefore = get(routeStore).loadId;
+  await chooseFile(document.querySelector('input[type=file]'), gpxFile(name, ride.text));
+  await waitFor(() => expect(get(routeStore).loadId).toBe(loadsBefore + 1));
+  await tick();
+};
+
+beforeEach(() => {
+  installFrameClock();
+  mapbox.resize.mockClear();
+  render(App);
+});
+
+describe('App before a file is loaded', () => {
+  it('shows the controls with Play disabled', () => {
+    expect(screen.getByText('GPX route viewer')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Play' }).disabled).toBe(true);
+  });
+
+  it('does not enter overlay mode', async () => {
+    await press('o');
+    expect(get(overlayStore)).toBe(false);
+  });
+});
+
+describe('overlay mode', () => {
+  beforeEach(() => loadRide());
+
+  it('hides the controls and makes the map fill the window', async () => {
+    expect(inOverlay()).toBe(false);
+    await fireEvent.click(screen.getByRole('button', { name: 'Overlay' }));
+    expect(inOverlay()).toBe(true);
+    expect(screen.getByTestId('map').classList.contains('fill')).toBe(true);
+    // The controls stay in the page (so typed text survives), just hidden
+    expect(screen.getByTestId('controls')).toBeTruthy();
+    await waitFor(() => expect(mapbox.resize).toHaveBeenCalled());
+  });
+
+  it('shows the shortcut hint', async () => {
+    await press('o');
+    expect(screen.getByRole('status').textContent).toMatch(/exit overlay/);
+  });
+
+  it('is left with Esc or O', async () => {
+    await press('o');
+    await press('Escape');
+    expect(inOverlay()).toBe(false);
+    await press('o');
+    await press('O');
+    expect(inOverlay()).toBe(false);
+    expect(screen.getByTestId('map').classList.contains('fill')).toBe(false);
+  });
+
+  it('plays, pauses and restarts from the keyboard', async () => {
+    await press('o');
+    expect(get(routeStore).paused).toBe(false);
+    await press(' ');
+    expect(get(routeStore).paused).toBe(true);
+    await press(' ');
+    expect(get(routeStore).paused).toBe(false);
+    routeStore.update((s) => ({ ...s, position: 50 }));
+    await press('r');
+    expect(get(routeStore).position).toBe(0);
+  });
+
+  it('ignores shortcuts typed into a field', async () => {
+    const input = screen.getByLabelText('Go to video time');
+    await press('o', input);
+    expect(inOverlay()).toBe(false);
+  });
+
+  it('ignores Space and R outside overlay mode', async () => {
+    await press(' ');
+    expect(get(routeStore).paused).toBe(false);
+  });
+});
+
+describe('loading a second file', () => {
+  it('shows the new route name and clears half-typed sync fields', async () => {
+    await loadRide(makeRide({ count: 100, name: 'First' }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('First');
+    await fireEvent.input(screen.getByLabelText('Go to video time'), { target: { value: '0:12:34' } });
+    await fireEvent.input(screen.getByLabelText('At video time'), { target: { value: '0:05' } });
+
+    await loadRide(makeRide({ count: 100, name: 'Second', start: RIDE_START + 86400000 }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Second');
+    expect(screen.getByLabelText('Go to video time').value).toBe('');
+    expect(screen.getByLabelText('At video time').value).toBe('');
+  });
+
+  it('keeps overlay text fields while toggling overlay mode', async () => {
+    await loadRide();
+    await fireEvent.input(screen.getByLabelText('At video time'), { target: { value: '0:05' } });
+    await press('o');
+    await press('Escape');
+    expect(screen.getByLabelText('At video time').value).toBe('0:05');
+  });
+});

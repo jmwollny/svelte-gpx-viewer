@@ -7,7 +7,9 @@
   import ZoomReset from 'carbon-icons-svelte/lib/ZoomReset.svelte';
   import SkipBack from 'carbon-icons-svelte/lib/SkipBack.svelte';
   import ZoomOutArea from 'carbon-icons-svelte/lib/ZoomOutArea.svelte';
+  import Maximize from 'carbon-icons-svelte/lib/Maximize.svelte';
   import { routeStore } from '../stores/routeStore.js';
+  import { overlayStore } from '../stores/overlayStore.js';
   import { DETAIL, OVERVIEW } from '../lib/camera.js';
 
   export let player;
@@ -38,6 +40,8 @@
 
 {#if !loaded}
   <p class="hint">Load a GPX file to start.</p>
+{:else}
+  <p class="hint">Overlay hides these controls so the map fills the window. Press O or Esc to leave it.</p>
 {/if}
 
 <div class="row">
@@ -48,6 +52,15 @@
   {/if}
   <Button size="field" kind="secondary" icon={SkipBack} disabled={!loaded} on:click={player.restart}>
     Restart
+  </Button>
+  <Button
+    size="field"
+    kind="secondary"
+    icon={Maximize}
+    disabled={!loaded}
+    on:click={() => overlayStore.set(true)}
+  >
+    Overlay
   </Button>
   <FileUploaderButton
     size="field"

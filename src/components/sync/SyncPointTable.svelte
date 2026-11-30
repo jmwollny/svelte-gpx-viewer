@@ -13,27 +13,34 @@
   /** Ride clock text to epoch ms, or null */
   export let parseRide;
 
-  // Editable text for each sync point, rebuilt whenever the points change
+  // What each row shows, rebuilt whenever the points change.
+  //
+  // Careful: in Svelte 3, binding to or mutating a variable set by a `$:`
+  // statement also marks that statement's inputs (`points`) as changed. That
+  // rebuilds the rows and throws away what was typed. So the inputs take
+  // their value one way and report edits through on:change, `rows` is never
+  // mutated, and the invalid flags live in their own variable.
   const toRow = (p) => ({
     video: formatTimecode(p.videoTime),
     ride: formatClock(p.rideTime, true),
     rate: p.rate,
-    invalid: {},
   });
   let rows = [];
   $: rows = points.map(toRow);
 
-  const parsers = {
-    video: (row) => parseTimecode(row.video),
-    ride: (row) => parseRide(row.ride),
-    rate: (row) => parseRate(row.rate),
-  };
+  // Fields holding text that couldn't be used, as "row.field" keys. Cleared
+  // when the points change, through a function so it isn't tied to `points`.
+  let invalid = {};
+  const clearInvalid = () => (invalid = {});
+  $: points, clearInvalid();
+
+  const parsers = { video: parseTimecode, ride: (text) => parseRide(text), rate: parseRate };
   const keys = { video: 'videoTime', ride: 'rideTime', rate: 'rate' };
 
-  const updatePoint = (i, field) => {
-    const parsed = parsers[field](rows[i]);
-    rows[i].invalid[field] = parsed === null;
-    rows = rows;
+  // `input` is the text (or number, for the rate) the user entered
+  const updatePoint = (i, field, input) => {
+    const parsed = parsers[field](input);
+    invalid = { ...invalid, [`${i}.${field}`]: parsed === null };
     if (parsed === null) return;
     player.setSyncPoints(points.map((p, j) => (j === i ? { ...p, [keys[field]]: parsed } : p)));
   };
@@ -59,10 +66,10 @@
             hideLabel
             labelText="Video time of sync point {i + 1}"
             disabled={!enabled}
-            invalid={row.invalid.video}
+            invalid={invalid[`${i}.video`]}
             invalidText="H:MM:SS"
-            bind:value={row.video}
-            on:change={() => updatePoint(i, 'video')}
+            value={row.video}
+            on:change={(e) => updatePoint(i, 'video', e.detail)}
           />
         </td>
         <td>
@@ -71,10 +78,10 @@
             hideLabel
             labelText="Ride clock of sync point {i + 1}"
             disabled={!enabled}
-            invalid={row.invalid.ride}
+            invalid={invalid[`${i}.ride`]}
             invalidText="HH:MM:SS"
-            bind:value={row.ride}
-            on:change={() => updatePoint(i, 'ride')}
+            value={row.ride}
+            on:change={(e) => updatePoint(i, 'ride', e.detail)}
           />
         </td>
         <td>
@@ -85,9 +92,9 @@
             label="Playback rate of sync point {i + 1}"
             min={0.01}
             disabled={!enabled}
-            invalid={row.invalid.rate}
-            bind:value={row.rate}
-            on:change={() => updatePoint(i, 'rate')}
+            invalid={invalid[`${i}.rate`]}
+            value={row.rate}
+            on:change={(e) => updatePoint(i, 'rate', e.detail)}
           />
         </td>
         <td>

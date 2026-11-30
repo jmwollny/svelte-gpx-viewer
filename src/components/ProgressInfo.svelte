@@ -2,10 +2,15 @@
   import { routeStore } from '../stores/routeStore.js';
   import { formatClock } from '../lib/timecode.js';
 
-  $: ({ position, longLat, zoom, pitch, timestamps } = $routeStore);
+  $: ({ position, longLat, zoom, pitch, timestamps, elevations, speeds } = $routeStore);
   $: pointCount = $routeStore.coords.length;
+  $: elevation = elevations[position] ?? null;
+  $: speed = speeds[position] ?? null;
 
   const formatCount = (n) => n.toLocaleString();
+  const formatSpeed = (metresPerSecond) =>
+    metresPerSecond === null ? '–' : `${(metresPerSecond * 3.6).toFixed(1)} km/h`;
+  const formatElevation = (metres) => (metres === null ? '–' : `${Math.round(metres)} m`);
   const formatLngLat = (lngLat) =>
     lngLat ? `${Number(lngLat[1]).toFixed(5)}, ${Number(lngLat[0]).toFixed(5)}` : '–';
   const formatDuration = (ms) => {
@@ -22,6 +27,14 @@
   <div class="wide">
     <dt>Lat, long</dt>
     <dd>{formatLngLat(longLat)}</dd>
+  </div>
+  <div>
+    <dt>Speed</dt>
+    <dd>{formatSpeed(speed)}</dd>
+  </div>
+  <div>
+    <dt>Elevation</dt>
+    <dd>{formatElevation(elevation)}</dd>
   </div>
   <div>
     <dt>Zoom</dt>

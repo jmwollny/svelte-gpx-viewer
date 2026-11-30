@@ -1,12 +1,15 @@
 <script>
   import 'carbon-components-svelte/css/all.css';
   import { routeStore } from './stores/routeStore.js';
+  import { overlayStore } from './stores/overlayStore.js';
   import { createPlayer } from './lib/player.js';
   import MapControls from './components/MapControls.svelte';
   import MapView from './components/MapView.svelte';
+  import OverlayHint from './components/OverlayHint.svelte';
   import PanelSection from './components/PanelSection.svelte';
   import ProgressInfo from './components/ProgressInfo.svelte';
   import RouteSlider from './components/RouteSlider.svelte';
+  import Shortcuts from './components/Shortcuts.svelte';
   import VideoSync from './components/VideoSync.svelte';
 
   let theme = 'white'; // "white" | "g10" | "g80" | "g90" | "g100"
@@ -17,8 +20,12 @@
   const player = createPlayer(() => map);
 </script>
 
-<div id="main">
-  <div class="left-panel">
+<Shortcuts {player} />
+<OverlayHint />
+
+<div id="main" class:overlay={$overlayStore}>
+  <!-- Hidden rather than removed in overlay mode, so form fields keep their text -->
+  <div class="left-panel" data-testid="controls">
     <h1 class="title">{$routeStore.name || 'GPX route viewer'}</h1>
     <PanelSection title="Playback">
       <MapControls {player} />
@@ -35,7 +42,7 @@
     </PanelSection>
   </div>
   <div class="right-panel">
-    <MapView bind:map />
+    <MapView bind:map fill={$overlayStore} />
   </div>
 </div>
 
@@ -69,5 +76,14 @@
     display: flex;
     justify-content: center;
     align-items: center;
+  }
+
+  /* Overlay mode: no controls, no padding, the map fills the window */
+  #main.overlay {
+    padding: 0;
+    gap: 0;
+  }
+  #main.overlay .left-panel {
+    display: none;
   }
 </style>

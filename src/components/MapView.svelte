@@ -1,13 +1,26 @@
 <script>
   import { Map } from 'mapbox-gl';
   import '../../node_modules/mapbox-gl/dist/mapbox-gl.css';
-  import { onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy, tick } from 'svelte';
+  import { MAPBOX_TOKEN } from '../config.js';
+  import { DEFAULT_ZOOM } from '../lib/camera.js';
 
   export let map;
+  /** Fill the whole window (overlay mode) instead of the framed square */
+  export let fill = false;
 
   let mapContainer;
 
+  // The map canvas doesn't follow its container's size by itself here, so
+  // resize it after the layout changes.
+  const resizeAfterLayout = async () => {
+    await tick();
+    if (map) map.resize();
+  };
+  $: fill, resizeAfterLayout();
+
   onMount(() => {
+    if (!MAPBOX_TOKEN) return;
     map = createMap();
     map.on('style.load', () => {
       map.addSource('mapbox-dem', {
@@ -89,23 +102,25 @@
     if (map) map.remove();
   });
 
-  const createMap = (zoom = 15, position = 0) => {
-    const start = {
-      center: [-0.021451805, 51.460554041], // ladywell, london
-      zoom,
-    };
-    return new Map({
+  const createMap = () =>
+    new Map({
       container: mapContainer,
-      accessToken:
-        'pk.eyJ1Ijoiam13b2xsbnkiLCJhIjoiY2txNmJ2OW41MWR5YjJ1a2Fha3lyNmhhNiJ9.wzI06gULnW-it7DCJfzsxg',
+      accessToken: MAPBOX_TOKEN,
       style: 'mapbox://styles/mapbox/outdoors-v12',
-      ...start,
+      center: [-0.021451805, 51.460554041], // ladywell, london
+      zoom: DEFAULT_ZOOM,
     });
-  };
 </script>
 
 <div class="map-wrap">
-  <div class="map" bind:this={mapContainer} />
+  <div class="map" class:fill bind:this={mapContainer} data-testid="map">
+    {#if !MAPBOX_TOKEN}
+      <p class="no-token">
+        No Mapbox token. Copy <code>.env.example</code> to <code>.env</code>, add your token,
+        and rebuild.
+      </p>
+    {/if}
+  </div>
 </div>
 
 <style>
@@ -123,5 +138,18 @@
     aspect-ratio: 1;
     border-radius: 8px;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  }
+
+  .no-token {
+    padding: 2rem;
+    text-align: center;
+  }
+
+  .map.fill {
+    width: 100vw;
+    height: 100vh;
+    aspect-ratio: auto;
+    border-radius: 0;
+    box-shadow: none;
   }
 </style>

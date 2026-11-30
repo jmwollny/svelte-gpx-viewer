@@ -6,22 +6,29 @@
   "scripts": {
     "build": "rollup -c",
     "dev": "rollup -c -w",
-    "start": "sirv public --no-clear"
+    "start": "sirv public --no-clear",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "devDependencies": {
     "@rollup/plugin-commonjs": "^24.0.0",
     "@rollup/plugin-node-resolve": "^15.0.0",
+    "@rollup/plugin-replace": "^5.0.7",
     "@rollup/plugin-terser": "^0.4.0",
+    "@sveltejs/vite-plugin-svelte": "^2.5.3",
+    "@testing-library/svelte": "^4.0.5",
     "carbon-components-svelte": "^0.85.0",
     "carbon-icons-svelte": "^12.10.0",
+    "jsdom": "^22.1.0",
     "rollup": "^3.15.0",
     "rollup-plugin-css-only": "^4.3.0",
     "rollup-plugin-livereload": "^2.0.0",
     "rollup-plugin-svelte": "^7.1.2",
-    "svelte": "^3.55.0"
+    "svelte": "^3.55.0",
+    "vite": "^4.5.5",
+    "vitest": "^0.34.6"
   },
   "dependencies": {
-    "fit-geojson-converter": "^1.0.6",
     "mapbox-gl": "^3.4.0",
     "sirv-cli": "^2.0.0"
   }

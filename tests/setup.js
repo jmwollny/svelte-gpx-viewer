@@ -1,0 +1,20 @@
+import { afterEach, beforeEach, vi } from 'vitest';
+import { cleanup } from '@testing-library/svelte';
+import { initialRouteState, routeStore } from '../src/stores/routeStore.js';
+import { clockStore, initialClockState } from '../src/stores/clockStore.js';
+import { overlayStore } from '../src/stores/overlayStore.js';
+
+// The stores are app-wide singletons: give every test a fresh start.
+beforeEach(() => {
+  routeStore.set(initialRouteState());
+  clockStore.set(initialClockState());
+  overlayStore.set(false);
+  localStorage.clear();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});

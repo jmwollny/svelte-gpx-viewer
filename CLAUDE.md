@@ -1,64 +1,98 @@
 # CLAUDE.md
 
-GPX route viewer built with Svelte 3 + Mapbox GL JS v3 + Carbon Components. It animates a ride along a 3D terrain map. The main use is as a **video overlay for YouTube cycling videos** (filmed on a GoPro HERO9; rides recorded on a Hammerhead Karoo). The real-time mode is meant to keep the map in sync with the footage.
+GPX route viewer: Svelte 3, Mapbox GL JS v3 and Carbon Components. It animates a ride along a 3D terrain map, as a **video overlay for YouTube cycling videos**. The rides are recorded on a Hammerhead Karoo and filmed on a GoPro HERO9. Real-time mode keeps the map in step with the edited footage through video sync points.
 
-## Commands
+## Setup and commands
 
-- `npm run dev`: Rollup in watch mode, served by sirv at http://localhost:8080 with livereload
+- First time: `npm install`, then copy `.env.example` to `.env` and set `MAPBOX_TOKEN`. `.env` is gitignored; `rollup.config.js` loads it and injects the token at build time.
+- `npm run dev`: Rollup in watch mode, served at http://localhost:8080 with livereload
 - `npm run build`: production bundle in `public/build/` (gitignored)
-- `npm run start`: serve `public/` (run a build first)
+- `npm run start`: serve `public/` (build first)
+- `npm test`: run the Vitest suite once; `npm run test:watch` re-runs on change; `npx vitest run <file>` runs one file
 
-There are no tests, linter or type checking set up in the repo. The `src/lib/` modules are plain ES modules and can be checked with ad-hoc Node scripts. `gpx.js` needs a `DOMParser` polyfill such as `@xmldom/xmldom`. `player.js` can be driven with a fake map (`getSource().setData`, `panTo`, `jumpTo`) and stubbed `requestAnimationFrame` / `performance` / `localStorage`.
+There is no linter or type checking.
+
+## Rules
+
+- When adding or changing code, add or update a test.
+- Never put real ride data in the repo or tests. GPX files reveal where rides start; tests use synthetic rides from `tests/helpers/gpx.js`.
+- Svelte 3 syntax (`export let`, `$:`, `on:event`), not runes. The test tooling is pinned to the last versions that support Svelte 3: Vitest 0.34, Vite 4, vite-plugin-svelte 2, Testing Library 4. Don't upgrade them without upgrading Svelte.
 
 ## Architecture
 
-UI components call actions on a single `player` object (created in `App.svelte`, passed down as a prop) and read state from the stores. Logic lives in `src/lib/`.
+Components call actions on one `player` object, which `App.svelte` creates and passes down as a prop. They read state from the stores. Logic lives in `src/lib/`.
 
-**App and components**
-- `src/App.svelte`: page layout only. It creates the player with `createPlayer(() => map)`, where `map` is bound from MapView. It wraps `VideoSync` in `{#key $routeStore.loadId}`, so the sync panel's form state is rebuilt for each loaded file.
-- `src/components/MapView.svelte`: creates the Mapbox map and the terrain DEM, plus sources/layers `route_in_progress` (red line) and `point` (red dot).
-- `src/components/MapControls.svelte`: Play/Pause, Restart, Load GPX (shows an alert if `player.loadGpxFile` throws), camera buttons, real-time checkbox. Everything except Load GPX is disabled until a route is loaded, and Real-time is disabled for files without timestamps.
-- `src/components/RouteSlider.svelte`: scrubber. `on:input` calls `player.stop()`; `on:change` calls `player.seek()`. It is disabled until a route is loaded.
-- `src/components/VideoSync.svelte`: container for the video sync panel. It works out `enabled` (timestamps present and real-time on), `points` and `active` (the point in force now), and passes them down. It copies the sync points through `JSON.stringify` so playback store updates don't overwrite fields being typed in the children.
-- `src/components/sync/`: the parts of the sync panel.
-  - `VideoClock`: video timecode and ride-clock readout.
-  - `SyncPointTable`: editable rows, with the active row highlighted.
-  - `SyncNudge`: ±1 s / ±0.1 s for the active point.
-  - `AddSyncPoint`: the add form, with buttons to use the current video time or map position.
-  - `GoToVideoTime`: jumps the video clock.
-  Each gets `player`, plus whichever of `points`, `active`, `enabled` and `parseRide` it needs.
-- `src/components/ProgressInfo.svelte`: ride readout (point, lat/long, zoom, pitch, start/finish/elapsed).
-- `src/components/PanelSection.svelte`: titled grey panel section used by the layout.
+### Components (`src/components/`)
 
-**Logic (`src/lib/`)**
-- `player.js`: `createPlayer(getMap)`, the playback engine. Its actions are `loadGpxFile`, `togglePause`, `stop`, `restart`, `seek`, `seekVideoTime`, `setSyncPoints`, `setView`, `zoomBy` and `toggleRealTime`. It owns the animation loop and `videoTime`, and it is the only module that writes to `routeStore` and `clockStore`. `loadGpxFile` resets everything for the new route: it stops the loop, clears the clock, sets `position`, zoom/pitch (`REALTIME_ZOOM` or `DEFAULT_ZOOM`, `DEFAULT_PITCH`), `realTime`, sync points (saved ones for that ride, else the default), redraws the line, resets the camera including rotation, and bumps `loadId`. If parsing fails it throws before touching anything.
-- `routeLayer.js`: `createRouteLayer(getMap)` draws the ridden line (`drawTo(index)`, which extends or trims) and the marker (`setMarker`, `markerPosition`). It is a no-op until MapView's sources exist.
-- `camera.js`: `easeCamera` (button presses, step playback), `followCamera` (`jumpTo`, every frame in real-time mode), `resetCamera` (new route; also clears bearing), and the presets `DEFAULT_ZOOM`, `REALTIME_ZOOM`, `DEFAULT_PITCH`, `OVERVIEW`, `DETAIL`.
-- `events.js`: `onEnter(apply)` keydown helper.
-- `gpx.js`: `parseGpx(text)` reads all `trkpt` elements (or `rtept` as a fallback) by element name. It returns `{ name, points: [{lon, lat, ele, time, speed}], hasTimes, droppedPoints }`, with `time` in epoch ms. When `hasTimes` is true, every point has a time and the times never decrease.
+- `App.svelte` (in `src/`): layout only. It creates the player with `createPlayer(() => map)`, where `map` is bound from MapView.
+  - It wraps `VideoSync` in `{#key $routeStore.loadId}`, so the sync panel's form state starts fresh for each loaded file.
+  - Overlay mode adds `.overlay` to `#main`. The controls are hidden with CSS, not removed, so typed text survives, and the map fills the window.
+- `MapView`: creates the Mapbox map, terrain, and the sources/layers `route_in_progress` (red line) and `point` (red dot). The `fill` prop makes it fill the window; it calls `map.resize()` after layout changes. Without a token it shows setup instructions instead.
+- `MapControls`: Play/Pause, Restart, Overlay, Load GPX (alerts if loading throws), camera buttons, Real-time checkbox. Everything except Load GPX is disabled until a route is loaded. Real-time also needs timestamps.
+- `RouteSlider`: scrubber. `on:input` calls `player.stop()`; `on:change` calls `player.seek()`.
+- `ProgressInfo`: point, lat/long, speed, elevation, start/finish/elapsed.
+- `VideoSync`: container for the sync panel. It works out `enabled` (timestamps present and real-time on), `points` and `active` (the point in force now), and passes them down.
+  - `sync/VideoClock`: timecode and ride-clock readout.
+  - `sync/SyncPointTable`: editable rows, with the active row highlighted.
+  - `sync/SyncNudge`: ±1 s / ±0.1 s for the active point.
+  - `sync/AddSyncPoint`: add form, with buttons for the current video time and map position.
+  - `sync/GoToVideoTime`: jumps the video clock.
+- `Shortcuts`: window keydown handler; renders nothing. `OverlayHint`: shows the overlay shortcuts briefly, then fades.
+- `PanelSection`: titled grey panel section.
+
+### Logic (`src/lib/`)
+
+- `player.js`: `createPlayer(getMap)`, the playback engine. Actions: `loadGpxFile`, `togglePause`, `stop`, `restart`, `seek`, `seekVideoTime`, `setSyncPoints`, `setView`, `zoomBy`, `toggleRealTime`. It owns the animation loop and `videoTime`, and it is the only writer of `routeStore` and `clockStore`.
+- `routeLayer.js`: draws the ridden line (`drawTo(index)`, which extends or trims) and the marker. It is a no-op until MapView's sources exist.
+- `camera.js`: `easeCamera` (buttons, step playback), `followCamera` (every frame in real-time mode), `resetCamera` (new route; clears rotation), and the zoom/pitch presets.
+- `gpx.js`: `parseGpx(text)` reads every `trkpt` (or `rtept` as a fallback) by element name. It returns `{ name, points: [{lon, lat, ele, time, speed}], hasTimes, droppedPoints }`. Times are epoch ms. When `hasTimes` is true, every point has a time and times never decrease.
+- `metrics.js`: `distanceBetween` (metres) and `pointSpeeds` (m/s). Speed comes from the file's `<speed>` if present (GPX 1.0); otherwise it is worked out from distance over time, ±2 points.
 - `timeline.js`: `indexAtTime` (binary search) and `positionAtTime` (interpolated `[lon, lat]`).
-- `sync.js`: video sync points `{ videoTime (s), rideTime (epoch ms), rate }`. Each point applies until the next one, so each cut in an edit is a new point. The first point also applies before its own video time, and the last never ends. Functions: `rideTimeAtVideoTime`, `videoTimeAtRideTime` (for a ride time cut out of the edit, it returns the nearest cut), `segmentAtVideoTime`, `videoEndTime`, `normalizeSyncPoints` (validates and sorts; null if bad), `defaultSyncPoints`, `parseRate`.
-- `syncStorage.js`: `loadSyncPoints` / `saveSyncPoints` in `localStorage`, under `gpx-viewer:sync:<first timestamp>:<point count>`.
-- `timecode.js`: `formatTimecode` / `parseTimecode` (video seconds), `formatClock`, and `clockTimeNearRide` (local "HH:MM[:SS]" to epoch ms, picking the day nearest the ride).
-- Everything except `player.js`, `routeLayer.js`, `camera.js`, `syncStorage.js` and `events.js` is pure, with no DOM, Mapbox or storage access (`gpx.js` needs `DOMParser`).
+- `sync.js`: sync points `{ videoTime (s), rideTime (epoch ms), rate }`.
+  - Each point applies until the next one, so each cut in an edit is a new point. The first point also covers earlier video times, and the last never ends.
+  - `rideTimeAtVideoTime` and `videoTimeAtRideTime`. The latter sends ride times that were cut out of the edit to the nearest cut.
+  - `segmentAtVideoTime`, `videoEndTime`, `normalizeSyncPoints` (validates and sorts; null if bad), `defaultSyncPoints`, `parseRate`.
+- `syncStorage.js`: sync points in `localStorage`, under `gpx-viewer:sync:<first timestamp>:<point count>`.
+- `timecode.js`: `formatTimecode` / `parseTimecode` (video seconds), `formatClock`, and `clockTimeNearRide` (local "HH:MM[:SS]" to epoch ms, on the day nearest the ride).
+- `shortcuts.js`: `shortcutFor(event, { overlay })`. O toggles overlay; Esc, Space and R (exit, play/pause, restart) work only in overlay mode. Keys typed in fields, or pressed with Ctrl/Cmd/Alt, are ignored.
+- `events.js`: `onEnter(apply)` keydown helper.
+- `src/config.js`: `MAPBOX_TOKEN`, from `process.env`, replaced at build time.
+- Pure (no DOM, Mapbox or storage): `gpx.js` (apart from needing `DOMParser`), `metrics.js`, `timeline.js`, `sync.js`, `timecode.js`.
 
-**Stores**
-- `src/stores/routeStore.js`: `loadId` (goes up on every load), `name`, `coords` (`[lon, lat]` per point), `timestamps`, `position`, `longLat`, `paused` (starts true), `realTime`, `zoom`, `pitch`, `syncPoints`. "A route is loaded" means `coords.length > 0`.
-- `src/stores/clockStore.js`: `{ videoTime, rideTime }`, set every frame during real-time playback. It is kept apart from `routeStore` so per-frame updates only re-render the timecode display.
+### Stores (`src/stores/`)
 
-**Other**
-- `src/models/Pan.js`, `src/models/Coord.d.ts`: unused, superseded by `camera.js`.
-- `public/data/`: local sample Karoo rides (GPX 1.0 via GPS Visualizer: `ele`, `time`, `speed` per point, ~1 Hz). They are not committed, since they reveal where rides start.
+- `routeStore`: `loadId`, `name`, `coords` (`[lon, lat]`), `timestamps`, `elevations`, `speeds`, `position`, `longLat`, `paused` (starts true), `realTime`, `zoom`, `pitch`, `syncPoints`. A route is loaded when `coords.length > 0`. The per-point arrays are all the same length as `coords`, except `timestamps`, which is empty for untimed files.
+- `clockStore`: `{ videoTime, rideTime }`, set every frame in real-time mode. It is separate so per-frame updates only re-render the clock.
+- `overlayStore`: `true` in overlay mode. UI state, written by MapControls and Shortcuts.
+- `initialRouteState()` and `initialClockState()` give the starting state, used by the tests.
 
-## Conventions and gotchas
+## How playback works
 
-- `timestamps` must be the same length as `coords`. The parser guarantees this, so keep it true if you add other importers.
-- There are two playback loops, both on `requestAnimationFrame`, inside `player.js`. Always stop them through `stopLoop()`.
-  - `'steps'`: draws one point per frame. Here `position` is the next point to draw.
-  - `'realtime'`: the master clock is `videoTime` (seconds into the video), advanced by frame time. Ride time comes from the sync points, and playback stops at `videoEndTime`. Each frame draws the marker and camera at the interpolated position. The line and the store are updated only when the point index changes.
-- `setSyncPoints(points, jumpTo)` keeps `videoTime` fixed and moves the map, unless `jumpTo` (video seconds) is given; adding a point jumps to it. `syncedVideoTime()` works `videoTime` out again from `position` whenever the two disagree (after step playback, a slider seek or a mode switch).
-- Clock times are browser-local; GPX times are UTC. They match as long as the browser's timezone is the one the ride was filmed in.
-- `ele` and `speed` are parsed but not yet shown anywhere.
-- The Mapbox public token is hardcoded in `MapView.svelte`.
-- `fit-geojson-converter` is a dependency but is not imported anywhere.
-- Svelte 3 syntax (`export let`, `$:`, `on:event`). Not runes.
+- There are two loops, both on `requestAnimationFrame`. Stop them only through `stopLoop()` / `finish()`.
+  - **Step** (no timestamps, or Real-time off): one point per frame.
+  - **Real-time**: the master clock is `videoTime`, advanced by frame time. The sync points turn it into a ride time; the marker and camera go to the interpolated position each frame. The line and the store update only when the point index changes. Playback stops at `videoEndTime`.
+- In both modes `position` is the point on screen. Pressing Play at the end starts again from the beginning.
+- `setSyncPoints(points, jumpTo)` keeps `videoTime` fixed and moves the map (for nudging), unless `jumpTo` is given; adding a point jumps to it. `syncedVideoTime()` works `videoTime` out again from `position` after step playback, a slider seek or a mode switch.
+- `loadGpxFile` resets everything: loop, clock, position, zoom/pitch, `realTime`, sync points (the ride's saved ones, else the default), line, camera (including rotation), and `loadId`. A file that fails to parse throws before anything changes.
+
+## Tests (`tests/`)
+
+Vitest with jsdom and `@testing-library/svelte`, configured in `vitest.config.js`. Tests run in `Europe/London` (so clock tests cover BST), with a dummy `MAPBOX_TOKEN`.
+
+- `tests/lib/`: unit tests. `player.test.js` and `player-reload.test.js` drive the real player with a fake map and a hand-cranked frame clock.
+- `tests/components/`: component tests. Tests that render MapView or App mock `mapbox-gl`, since jsdom has no WebGL.
+- `tests/helpers/`:
+  - `gpx.js`: `makeRide` (with optional stops), `makeUntimedRide`, `gpxFile`.
+  - `browser.js`: `createFakeMap`, and `installFrameClock` (stubs `requestAnimationFrame` and `performance.now`; advance with `frames(n, ms)`).
+  - `ui.js`: `createFakePlayer`, `setLoadedRide`, `chooseFile`, `typeAndCommit`.
+- `tests/setup.js` resets the stores and `localStorage` before each test, and restores mocks after.
+
+## Gotchas
+
+- **Svelte 3 reactivity:** binding to (`bind:value`) or mutating a variable set by a `$:` statement also marks that statement's inputs as changed, so it re-runs. For editable lists derived with `$:` (see `SyncPointTable`):
+  - pass values one way;
+  - read edits from `on:change` (`e.detail`);
+  - keep extra UI state, such as invalid flags, in a separate variable.
+- **Stale inputs in tests:** Carbon re-renders some inputs when `invalid` changes. Query a field again after an action instead of reusing the element.
+- **Timezones:** clock times typed or shown in the sync panel use the browser's timezone; GPX times are UTC. They line up as long as the browser is set to the timezone the ride was filmed in.
+- **Mapbox token:** the token is public by design (`pk.`) but should be restricted to your URLs in the Mapbox dashboard. It was committed in early history, so rotate it if that matters.
