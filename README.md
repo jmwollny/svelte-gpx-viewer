@@ -4,6 +4,8 @@ Animates a ride along a 3D terrain map, made to be recorded as an overlay for cy
 
 Everything runs in your browser. Files you load are read locally and never uploaded.
 
+![The viewer playing a ride: playback and ride panels on the left, and on the right a 3D terrain map with the ridden route in red and the current speed and elevation](docs/screenshot.png)
+
 ## Features
 
 - **Ride playback** on Mapbox's 3D terrain, with a marker that follows the ride's own timestamps, so stops and auto-pause don't throw it out of step.
