@@ -7,14 +7,14 @@ Everything runs in your browser. Files you load are read locally and never uploa
 ## Features
 
 - **Ride playback** on Mapbox's 3D terrain, with a marker that follows the ride's own timestamps, so stops and auto-pause don't throw it out of step.
-- **GoPro support** (HERO5 and later). It reads the GPS the camera records inside its videos. Only the index and telemetry are read, a few MB even from a 4 GB file.
-- **Video beside the map**: the clip plays above the map and drives it. Play, pause and scrub either one.
-- **Automatic sync**: clips are placed on a ride from the GPS time they recorded, so a GoPro clip lines up with a Karoo ride on its own.
-- **Several chapters in a row**: a recording split into GX01…, GX02… files plays as one, with the next chapter preloaded so there's no gap.
-- **Sync points for edited videos**: one per cut in your edit, each with its own playback rate for sped-up footage, plus nudge buttons to line things up.
+- **GoPro support** (HERO5 and later). It reads the GPS the camera records inside its videos.
+- **Video beside the map**: The clip plays above the map and drives it. Play, pause and scrub either one.
+- **Automatic sync**: Clips are placed on a ride from the GPS time they recorded, so a GoPro clip lines up with a Karoo ride on its own.
+- **Several chapters in a row**: A recording split into GX01…, GX02… files plays as one, with the next chapter preloaded so there's no gap.
+- **Sync points for edited videos**: One per cut in your edit, each with its own playback rate for sped-up footage, plus nudge buttons to line things up.
 - **Speed and elevation overlay** on the map, in km/h and metres. Elevation comes from the map's terrain model by default, since barometric and GoPro altitudes can drift by tens of metres.
-- **Overlay mode**: hides the controls so the map fills the window, ready to record with OBS or a screen recorder.
-- **Ride clock time zone**, saved per ride, so clock times read correctly for rides filmed abroad.
+- **Overlay mode**: Hides the controls so the map fills the window, ready to record with OBS or a screen recorder.
+- **Ride clock time zone**, Saved per ride, so clock times read correctly for rides filmed abroad.
 
 ## Getting started
 
@@ -45,7 +45,7 @@ Restrict the token to your own URLs in the Mapbox dashboard. It's a public token
 
 The camera has to have **GPS switched on and locked**, which can take a few minutes outdoors. A clip filmed before the GPS locked has no usable position, and the app says so.
 
-### A Karoo ride with GoPro videos
+### A Karoo/Garmin ride with GoPro videos
 
 1. Load the ride's `.gpx` file.
 2. In the **Video sync** panel, choose **Add GoPro videos** and select the clips from that ride.
@@ -90,5 +90,3 @@ Use a recent Chrome or Safari. GoPro's high-quality video modes use HEVC (H.265)
 | `npm run test:watch` | Re-run the tests on every change |
 
 It's built with Svelte 3, Mapbox GL JS, Carbon Components, and [gopro-telemetry](https://github.com/JuanIrache/gopro-telemetry) with mp4box for reading GoPro files. [CLAUDE.md](CLAUDE.md) describes the architecture, how playback works, and the project's conventions.
-
-The tests use synthetic rides and public GoPro samples only. Don't commit real ride files: they reveal where rides start.
