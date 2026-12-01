@@ -110,6 +110,15 @@
   />
 </div>
 
+<div class="row">
+  <!-- Off while a video is loaded: skipping time would put the map out of step -->
+  <Checkbox
+    bind:checked={$settingsStore.skipStops}
+    labelText="Skip stops of 30 s or more (Real-time, not for syncing to video)"
+    disabled={!hasTimes || hasVideo}
+  />
+</div>
+
 <style>
   .hint {
     font-size: 0.875rem;

@@ -16,7 +16,7 @@ import { parseGpx } from './gpx.js';
 import { isGoproVideo, mergeGoproRoutes, readGoproRoute, readGoproSync } from './gopro.js';
 import { buildPlaylist, clipAt, playlistSyncPoints } from './playlist.js';
 import { formatClock } from './timecode.js';
-import { indexAtTime, positionAtTime } from './timeline.js';
+import { indexAtTime, positionAtTime, skipStop } from './timeline.js';
 import { pointSpeeds } from './metrics.js';
 import {
   defaultSyncPoints,
@@ -54,6 +54,8 @@ const revokeObjectUrl = (url) => {
 export const createPlayer = (getMap) => {
   let state;
   routeStore.subscribe((s) => (state = s));
+  let settings;
+  settingsStore.subscribe((s) => (settings = s));
   const update = (changes) => routeStore.update((s) => ({ ...s, ...changes }));
 
   const layer = createRouteLayer(getMap);
@@ -368,6 +370,13 @@ export const createPlayer = (getMap) => {
     const tick = (now) => {
       videoTime += Math.max(0, now - lastFrame) / 1000;
       lastFrame = now;
+      // Jump over stops if asked. Only on the map's own clock: a video
+      // drives its own loop, and skipping would put the map out of step.
+      if (settings.skipStops) {
+        const rideTime = rideTimeAtVideoTime(videoTime, state.syncPoints);
+        const resumed = skipStop(state.timestamps, rideTime);
+        if (resumed !== rideTime) videoTime = videoTimeAtRideTime(resumed, state.syncPoints);
+      }
       renderVideoTime();
       // Sync points can change during playback, so check the end every frame
       if (videoTime >= videoEndTime(state.syncPoints, rideEnd())) {

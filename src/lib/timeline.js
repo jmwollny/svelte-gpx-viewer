@@ -21,6 +21,24 @@ export const indexAtTime = (times, t) => {
   return lo;
 };
 
+/** Gaps between GPS points this long or longer count as stops (ms). */
+export const STOP_GAP = 30000;
+
+/**
+ * If `t` falls in a stop (a gap of at least `minGap` ms between two
+ * points, where the recorder paused or you stood still), the time riding
+ * starts again: the next point's time. Otherwise `t` unchanged.
+ * @param {number[]} times non-decreasing timestamps (ms)
+ * @param {number} t
+ * @param {number} [minGap]
+ */
+export const skipStop = (times, t, minGap = STOP_GAP) => {
+  const i = indexAtTime(times, t);
+  const next = times[i + 1];
+  if (next === undefined || t < times[i]) return t;
+  return next - times[i] >= minGap ? next : t;
+};
+
 /**
  * Position at time `t`, interpolated between the two points either side of it
  * so the marker moves smoothly between GPS fixes.

@@ -14,6 +14,8 @@ export const ELEVATION_SOURCES = ['terrain', 'file'];
 export const initialSettings = () => ({
   showStats: true, // speed and elevation laid over the map
   elevationSource: 'terrain',
+  // Real-time playback jumps over stops of 30 s or more (lib/timeline.js STOP_GAP)
+  skipStops: false,
 });
 
 /** Saved settings checked field by field; anything unusable gets its default. */
@@ -21,6 +23,7 @@ export const normalizeSettings = (saved) => {
   const settings = initialSettings();
   if (saved && typeof saved === 'object') {
     if (typeof saved.showStats === 'boolean') settings.showStats = saved.showStats;
+    if (typeof saved.skipStops === 'boolean') settings.skipStops = saved.skipStops;
     if (ELEVATION_SOURCES.includes(saved.elevationSource)) {
       settings.elevationSource = saved.elevationSource;
     }

@@ -12,14 +12,14 @@ const reload = async () => {
 
 describe('settingsStore', () => {
   it('starts with stats on and terrain elevation', async () => {
-    expect(get(await reload())).toEqual({ showStats: true, elevationSource: 'terrain' });
+    expect(get(await reload())).toEqual({ showStats: true, elevationSource: 'terrain', skipStops: false });
   });
 
   it('saves every change and restores it after a reload', async () => {
     const store = await reload();
-    store.set({ showStats: false, elevationSource: 'file' });
-    expect(JSON.parse(localStorage.getItem(KEY))).toEqual({ showStats: false, elevationSource: 'file' });
-    expect(get(await reload())).toEqual({ showStats: false, elevationSource: 'file' });
+    store.set({ showStats: false, elevationSource: 'file', skipStops: true });
+    expect(JSON.parse(localStorage.getItem(KEY))).toEqual({ showStats: false, elevationSource: 'file', skipStops: true });
+    expect(get(await reload())).toEqual({ showStats: false, elevationSource: 'file', skipStops: true });
   });
 
   it('falls back to defaults for missing, corrupt or unknown saved values', async () => {
@@ -46,10 +46,12 @@ describe('settingsStore', () => {
 
 describe('normalizeSettings', () => {
   it('keeps only valid fields', () => {
-    expect(normalizeSettings({ showStats: false, elevationSource: 'file', extra: 1 })).toEqual({
+    expect(normalizeSettings({ showStats: false, elevationSource: 'file', skipStops: true, extra: 1 })).toEqual({
       showStats: false,
       elevationSource: 'file',
+      skipStops: true,
     });
+    expect(normalizeSettings({ skipStops: 'yes' }).skipStops).toBe(false);
     expect(normalizeSettings(null)).toEqual(initialSettings());
   });
 });

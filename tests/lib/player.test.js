@@ -4,6 +4,7 @@ import { createPlayer } from '../../src/lib/player.js';
 import { routeStore } from '../../src/stores/routeStore.js';
 import { clockStore } from '../../src/stores/clockStore.js';
 import { terrainStore } from '../../src/stores/terrainStore.js';
+import { settingsStore } from '../../src/stores/settingsStore.js';
 import { indexAtTime } from '../../src/lib/timeline.js';
 import { DEFAULT_PITCH, DEFAULT_ZOOM, REALTIME_ZOOM, defaultView } from '../../src/lib/camera.js';
 import { createFakeMap, installFrameClock } from '../helpers/browser.js';
@@ -289,6 +290,36 @@ describe('terrain elevation under the marker', () => {
   it('is empty with no map', () => {
     createPlayer(() => undefined).refreshTerrain();
     expect(terrain()).toBeNull();
+  });
+});
+
+describe('skipping stops', () => {
+  // Like the start of a Karoo ride: stood still for 108 s, then 82 s, then riding
+  const stopRide = makeRide({ count: 60, stops: [{ after: 0, seconds: 107 }, { after: 2, seconds: 81 }] });
+
+  beforeEach(() => load(stopRide.text));
+
+  it('sits on the first point through a stop by default', () => {
+    clockHand.frames(60, 1000);
+    expect(route().position).toBe(0);
+  });
+
+  it('jumps straight to where riding starts again when switched on', () => {
+    settingsStore.update((s) => ({ ...s, skipStops: true }));
+    clockHand.frames(1, 16);
+    expect(route().position).toBe(1);
+    expect(clock().rideTime).toBe(stopRide.times[1]);
+    clockHand.frames(1, 1000); // reaching point 2 is reaching the second stop: straight over it
+    expect(route().position).toBe(3);
+    clockHand.frames(5, 1000); // then normal riding, a point a second
+    expect(route().position).toBe(8);
+  });
+
+  it('only jumps the stop, keeping video time and ride time in step', () => {
+    settingsStore.update((s) => ({ ...s, skipStops: true }));
+    clockHand.frames(1, 16);
+    const [sync] = route().syncPoints;
+    expect(clock().rideTime).toBe(sync.rideTime + clock().videoTime * 1000);
   });
 });
 

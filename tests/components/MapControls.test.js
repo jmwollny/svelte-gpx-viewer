@@ -93,6 +93,24 @@ describe('MapControls', () => {
     expect(get(settingsStore).showStats).toBe(true);
   });
 
+  it('switches skipping stops on and off, but not without times or with a video', async () => {
+    render(MapControls, { player: createFakePlayer() });
+    const checkbox = () => screen.getByLabelText(/Skip stops of 30 s or more/);
+    expect(checkbox().disabled).toBe(true);
+    setLoadedRide();
+    await tick();
+    expect(checkbox().disabled).toBe(false);
+    expect(checkbox().checked).toBe(false);
+    await fireEvent.click(checkbox());
+    expect(get(settingsStore).skipStops).toBe(true);
+    routeStore.update((s) => ({
+      ...s,
+      videos: [{ url: 'blob:x', name: 'GX010001.MP4', syncedBy: 'gps', duration: 60, rideStart: 0, offset: 0 }],
+    }));
+    await tick();
+    expect(checkbox().disabled).toBe(true);
+  });
+
   it('turns on overlay mode', async () => {
     render(MapControls, { player: createFakePlayer() });
     setLoadedRide();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { indexAtTime, positionAtTime } from '../../src/lib/timeline.js';
+import { STOP_GAP, indexAtTime, positionAtTime, skipStop } from '../../src/lib/timeline.js';
 import { makeRide } from '../helpers/gpx.js';
 
 describe('indexAtTime', () => {
@@ -41,5 +41,31 @@ describe('positionAtTime', () => {
   it('stays on the first or last point outside the ride', () => {
     expect(positionAtTime(t, c, -1)).toEqual({ index: 0, lngLat: [0, 0] });
     expect(positionAtTime(t, c, 1000)).toEqual({ index: 4, lngLat: [10, 10] });
+  });
+});
+
+describe('skipStop', () => {
+  // Points a second apart, with a 108 s stop after the first and a 20 s pause later
+  const times = [0, 108000, 109000, 110000, 130000, 131000];
+
+  it('jumps from inside a stop to where riding starts again', () => {
+    expect(skipStop(times, 5000)).toBe(108000);
+    expect(skipStop(times, 0)).toBe(108000);
+  });
+
+  it('leaves short pauses alone (under 30 s)', () => {
+    expect(skipStop(times, 115000)).toBe(115000);
+  });
+
+  it('leaves times outside a stop, and after the last point, alone', () => {
+    expect(skipStop(times, 108500)).toBe(108500);
+    expect(skipStop(times, 200000)).toBe(200000);
+    expect(skipStop(times, -5000)).toBe(-5000);
+  });
+
+  it('counts a gap of exactly 30 s as a stop', () => {
+    expect(STOP_GAP).toBe(30000);
+    expect(skipStop([0, 30000], 1000)).toBe(30000);
+    expect(skipStop([0, 29999], 1000)).toBe(1000);
   });
 });

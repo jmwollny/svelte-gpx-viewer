@@ -35,7 +35,7 @@ Restrict the token to your own URLs in the Mapbox dashboard. It's a public token
 ### A ride from a GPX file
 
 1. **Load GPX / GoPro** and choose the `.gpx` file.
-2. Press **Play**. With **Real-time** on, the ride plays at its real speed; with it off, it runs through one point per frame.
+2. Press **Play**. With **Real-time** on, the ride plays at its real speed; with it off, it runs through one point per frame. Tick **Skip stops** to jump over cafe stops and other pauses of 30 seconds or more.
 3. Drag **Position on route** to jump around, and use the **Camera** buttons to zoom, reset or see the whole area.
 
 ### GoPro videos on their own
