@@ -135,6 +135,14 @@ describe('with the video attached', () => {
     expect(route().position).toBe(40);
   });
 
+  it('moves the video to the point the slider was moved to', () => {
+    player.seek(25);
+    expect(video.currentTime).toBe(FIRST_FIX + 25);
+    expect(route().position).toBe(25);
+    player.seek(9999);
+    expect(route().position).toBe(119);
+  });
+
   it('moves the video for go-to-time, within the video', () => {
     player.seekVideoTime(30);
     expect(video.currentTime).toBe(30);

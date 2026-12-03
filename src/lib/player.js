@@ -468,8 +468,11 @@ export const createPlayer = (getMap) => {
   };
 
   // Called by the slider once it has set `position`.
-  const seek = () => {
+  // Moves to point `index` (default: the current position), as the slider does
+  const seek = (index = state.position) => {
     if (!hasRoute()) return;
+    const position = Math.min(Math.max(Math.round(index), 0), state.coords.length - 1);
+    if (position !== state.position) update({ position, longLat: state.coords[position] });
     if (usingVideo()) {
       seekVideoElement(videoTimeAtRideTime(state.timestamps[state.position], state.syncPoints));
     } else if (state.realTime && canSync()) {
