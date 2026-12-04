@@ -2,7 +2,7 @@
 
 Animates a ride along a 3D terrain map, made to be recorded as an overlay for cycling videos. Load a GPX file from a bike computer (such as a Hammerhead Karoo), GoPro videos, or both. The map can follow the video frame by frame, with speed and elevation shown over it.
 
-Everything runs in your browser. Files you load are read locally and never uploaded.
+Everything runs in your browser.
 
 ![The viewer playing a ride: playback and ride panels on the left, and on the right a 3D terrain map with the ridden route in red and the current speed and elevation](docs/screenshot.png)
 
