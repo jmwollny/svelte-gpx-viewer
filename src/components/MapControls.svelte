@@ -48,7 +48,7 @@
 </script>
 
 {#if !loaded}
-  <p class="hint">Load a GPX file or a GoPro video to start.</p>
+  <p class="hint">Load a GPX file, or one or more GoPro videos, to start.</p>
 {:else}
   <p class="hint">Overlay hides these controls so the map fills the window. Press O or Esc to leave it.</p>
 {/if}

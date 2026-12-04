@@ -16,7 +16,7 @@ const controls = ['Play', 'Restart', 'Overlay', 'Zoom in', 'Zoom out', 'Reset zo
 describe('MapControls', () => {
   it('disables everything except Load until a route is loaded', () => {
     render(MapControls, { player: createFakePlayer() });
-    expect(screen.getByText('Load a GPX file or a GoPro video to start.')).toBeTruthy();
+    expect(screen.getByText('Load a GPX file, or one or more GoPro videos, to start.')).toBeTruthy();
     for (const name of controls) expect(button(name).disabled, name).toBe(true);
     expect(screen.getByLabelText('Real-time').disabled).toBe(true);
     expect(screen.getByText('Load GPX / GoPro')).toBeTruthy();
@@ -29,7 +29,7 @@ describe('MapControls', () => {
     await tick();
     for (const name of controls) expect(button(name).disabled, name).toBe(false);
     expect(screen.getByLabelText('Real-time').disabled).toBe(false);
-    expect(screen.queryByText('Load a GPX file or a GoPro video to start.')).toBeNull();
+    expect(screen.queryByText('Load a GPX file, or one or more GoPro videos, to start.')).toBeNull();
   });
 
   it('keeps Real-time disabled for a file without timestamps', async () => {

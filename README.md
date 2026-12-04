@@ -12,7 +12,7 @@ Everything runs in your browser. Files you load are read locally and never uploa
 - **GoPro support** (HERO5 and later). It reads the GPS the camera records inside its videos.
 - **Video beside the map**: The clip plays above the map and drives it. Play, pause and scrub either one.
 - **Automatic sync**: Clips are placed on a ride from the GPS time they recorded, so a GoPro clip lines up with a Karoo ride on its own.
-- **Several chapters in a row**: A recording split into GX01…, GX02… files plays as one, with the next chapter preloaded so there's no gap.
+- **Several clips in a row**: Load every chapter of a recording, or several recordings from one ride, and they play as one video in the order they were filmed. The next clip is preloaded, so there's no gap.
 - **Sync points for edited videos**: One per cut in your edit, each with its own playback rate for sped-up footage, plus nudge buttons to line things up.
 - **Speed and elevation overlay** on the map, in km/h and metres. Elevation comes from the map's terrain model by default, since barometric and GoPro altitudes can drift by tens of metres.
 - **Overlay mode**: Hides the controls so the map fills the window, ready to record with OBS or a screen recorder.
@@ -42,15 +42,20 @@ Restrict the token to your own URLs in the Mapbox dashboard. It's a public token
 
 ### GoPro videos on their own
 
-1. **Load GPX / GoPro** and choose one or more `.MP4` files, such as every chapter of a recording. `.LRV` preview files work too and are much lighter.
+1. **Load GPX / GoPro** and choose one or more `.MP4` files. To choose several, hold Cmd (Ctrl on Windows) or Shift in the file dialog. `.LRV` preview files work too and are much lighter.
 2. The GPS from the clips becomes the route, and the video plays above the map, already synced.
+
+With several clips, they play one after another as one video, in the order they were filmed (whatever order you pick them in):
+
+- **Chapters of one recording:** GoPro splits a long recording into files such as GX01**1657**, GX02**1657** and so on. The first two digits count the chapters, and the last four name the recording. The next chapter is preloaded, so there's no gap between them.
+- **Separate recordings from the same ride**, such as GX011657 and GX011658: the time between them is skipped, like a cut in an edit.
 
 The camera has to have **GPS switched on and locked**, which can take a few minutes outdoors. A clip filmed before the GPS locked has no usable position, and the app says so.
 
 ### A Karoo/Garmin ride with GoPro videos
 
 1. Load the ride's `.gpx` file.
-2. In the **Video sync** panel, choose **Add GoPro videos** and select the clips from that ride.
+2. In the **Video sync** panel, choose **Add GoPro videos** and select the clips from that ride. You can choose several at once, as above.
 3. Each clip is placed on the ride by its own GPS time. If a clip's GPS never locked, it's placed by the camera's clock instead, and the panel asks you to check it.
 
 The Karoo track stays the route, and the clips drive the map.
