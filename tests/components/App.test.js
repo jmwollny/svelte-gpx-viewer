@@ -147,6 +147,16 @@ describe('overlay mode', () => {
     expect(get(routeStore).position).toBe(0);
   });
 
+  it('shows the shortcut hint again with H', async () => {
+    vi.useFakeTimers();
+    await press('o');
+    vi.advanceTimersByTime(3000);
+    await tick();
+    await press('h');
+    expect(screen.getByRole('status').textContent).toMatch(/exit overlay/);
+    vi.useRealTimers();
+  });
+
   it('ignores shortcuts typed into a field', async () => {
     const input = screen.getByLabelText('Go to video time');
     await press('o', input);

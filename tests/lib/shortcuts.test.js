@@ -16,6 +16,11 @@ describe('shortcutFor', () => {
     expect(shortcutFor(key('R'), { overlay: true })).toBe('restart');
   });
 
+  it('shows the hint again with H, only in overlay mode', () => {
+    expect(shortcutFor(key('h'), { overlay: false })).toBeNull();
+    expect(shortcutFor(key('H'), { overlay: true })).toBe('showHint');
+  });
+
   it('cycles the video layout with V, only in overlay mode', () => {
     expect(shortcutFor(key('v'), { overlay: false })).toBeNull();
     expect(shortcutFor(key('V'), { overlay: true })).toBe('cycleOverlayVideo');

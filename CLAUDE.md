@@ -50,7 +50,7 @@ Components call actions on one `player` object, which `App.svelte` creates and p
   - `sync/GoToVideoTime`: jumps the video clock.
   - `sync/AttachVideo`: "Add GoPro videos" / "Change GoPro videos" (multiple files, e.g. every chapter of a recording) calls `player.attachVideo`; "Remove videos" calls `player.detachVideos`. Alerts on failure.
   - `sync/TimeZonePicker`: searchable Carbon ComboBox for the ride clock's time zone. It needs an explicit `aria-label`, because Carbon 0.85 doesn't link `titleText` to the input.
-- `Shortcuts`: window keydown handler; renders nothing. `OverlayHint`: shows the overlay shortcuts briefly, then fades.
+- `Shortcuts`: window keydown handler; renders nothing. `OverlayHint`: shows the overlay shortcuts briefly on entering overlay mode, and again on each H press (`hintRequests`), then fades.
 - `PanelSection`: titled grey panel section.
 
 ### Logic (`src/lib/`)
@@ -77,7 +77,7 @@ Components call actions on one `player` object, which `App.svelte` creates and p
 - `syncStorage.js`: per-ride settings in `localStorage`. Sync points are stored under `gpx-viewer:sync:<first timestamp>:<point count>` and the time zone under `gpx-viewer:tz:<same>`.
 - `timecode.js`: `formatTimecode` / `parseTimecode` (video seconds), `formatClock(ms, { tenths, timeZone })`, and `clockTimeNearRide(text, rideStart, rideEnd, timeZone)` ("HH:MM[:SS]" in that zone to epoch ms, on the day nearest the ride). The time zone defaults to the browser's.
 - `timezone.js`: Intl-based helpers: `browserTimeZone`, `isValidTimeZone`, `listTimeZones` (always includes UTC and the browser's zone), `zonedParts`, `zonedTimeToEpoch` (handles clock changes), and `timeZoneLabel` ("BST", "CEST"). Formatters are cached, since the clock is formatted every frame.
-- `shortcuts.js`: `shortcutFor(event, { overlay })`. O toggles overlay; Esc, Space, R and V (exit, play/pause, restart, cycle the video layout) work only in overlay mode. `Shortcuts` ignores V without a video. Keys typed in fields, or pressed with Ctrl/Cmd/Alt, are ignored.
+- `shortcuts.js`: `shortcutFor(event, { overlay })`. O toggles overlay; Esc, Space, R, V and H (exit, play/pause, restart, cycle the video layout, show the hint again) work only in overlay mode. `Shortcuts` ignores V without a video. Keys typed in fields, or pressed with Ctrl/Cmd/Alt, are ignored.
 - `events.js`: `onEnter(apply)` keydown helper.
 - `src/config.js`: `MAPBOX_TOKEN`, from `process.env`, replaced at build time.
 - Pure (no DOM, Mapbox or storage): `gpx.js` (apart from needing `DOMParser`), `metrics.js`, `timeline.js`, `sync.js`, `timecode.js`, `timezone.js`.
@@ -86,7 +86,7 @@ Components call actions on one `player` object, which `App.svelte` creates and p
 
 - `routeStore`: `loadId`, `name`, `coords` (`[lon, lat]`), `timestamps`, `elevations`, `speeds`, `position`, `longLat`, `paused` (starts true), `realTime`, `zoom`, `pitch`, `syncPoints`, `timeZone` (the ride clock's IANA zone, saved per ride; defaults to the browser's), `videos` (the playlist of GoPro clips: `{ url, name, syncedBy: 'gps' | 'camera-clock', duration, rideStart, offset }`; empty for none), `activeVideo` (index of the clip in the visible element), `videoSlot` (which of VideoPanel's two elements is visible). A route is loaded when `coords.length > 0`. The per-point arrays are all the same length as `coords`, except `timestamps`, which is empty for untimed files.
 - `clockStore`: `{ videoTime, rideTime }`, set every frame in real-time mode. It is separate so per-frame updates only re-render the clock.
-- `overlayStore`: `true` in overlay mode. UI state, written by MapControls and Shortcuts.
+- `overlayStore`: `true` in overlay mode. UI state, written by MapControls and Shortcuts. The same module has `hintRequests`, a counter Shortcuts bumps on H so OverlayHint shows again.
 - `settingsStore`: display preferences `showStats`, `elevationSource` (`'terrain'` or `'file'`), `skipStops`, and for the video in overlay mode `overlayVideo` (`OVERLAY_VIDEO_LAYOUTS`: `'off'`, `'inset'`, `'main'`; `nextOverlayVideo` cycles them), `overlayCorner` (`OVERLAY_CORNERS`, default top right, clear of RideStats), `overlayVideoSize` (`OVERLAY_SIZES`: small, medium, large as a share of the window's width) and `muteVideo`. It is saved to `localStorage` under `gpx-viewer:settings` on every change and loaded (via `normalizeSettings`) when the module is imported. `initialSettings()` gives the defaults.
 - `terrainStore`: `{ elevation }`, the ground height (m) under the marker from Mapbox's elevation model; null until the tiles there have loaded.
 - `statsStore`: derived `{ speed, elevation }` for the marker, with elevation from the chosen source. Components read stats from here, not straight from `routeStore`.

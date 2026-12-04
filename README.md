@@ -93,6 +93,7 @@ The video's own controls are hidden in overlay mode so they don't appear in the 
 | Space | Play / pause |
 | R | Restart |
 | V | Change how the video shows: off, in a corner, filling the window |
+| H | Show these keys again |
 | O or Esc | Leave overlay mode |
 
 ## Browser support
