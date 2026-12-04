@@ -6,6 +6,8 @@ Everything runs in your browser.
 
 ![Overlay mode: GoPro footage fills the window, with a 3D map of the ride in the top-right corner showing the route in red and the current speed and elevation](docs/screenshot.jpg)
 
+![The app with a GoPro clip loaded: playback, overlay and ride controls on the left, and on the right the video above a 3D map of the ride with the route in red and the current speed and elevation](docs/app.jpg)
+
 <sub>Footage: GoPro's public HERO8 sample from [gopro/gpmf-parser](https://github.com/gopro/gpmf-parser) (Apache-2.0), placed on a made-up ride.</sub>
 
 ## Features

@@ -10,7 +10,7 @@
 </script>
 
 {#if hasVideo}
-  <div class="row" data-testid="overlay-video-options">
+  <div class="row selects" data-testid="overlay-video-options">
     <Select size="sm" labelText="Video in overlay" bind:selected={$settingsStore.overlayVideo}>
       <SelectItem value="off" text="Off" />
       <SelectItem value="inset" text="In a corner of the map" />
@@ -39,5 +39,14 @@
     flex-wrap: wrap;
     gap: 0.75rem;
     margin-bottom: 0.75rem;
+  }
+  /* Clear of the slider above */
+  .selects {
+    margin-top: 1rem;
+  }
+  /* The three selects share one row, wrapping only in a narrow panel */
+  .row > :global(.bx--form-item) {
+    flex: 1 1 0;
+    min-width: 8rem;
   }
 </style>
