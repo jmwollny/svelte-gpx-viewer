@@ -11,8 +11,11 @@
   // its own.
   import { onDestroy } from 'svelte';
   import { routeStore } from '../stores/routeStore.js';
+  import { settingsStore } from '../stores/settingsStore.js';
 
   export let player;
+  /** The browser's own controls. Off in overlay mode, so they can't appear in a recording. */
+  export let controls = true;
 
   let first = null;
   let second = null;
@@ -33,6 +36,9 @@
   // when the videos go away)
   $: player.setVideoElements(failed || !first || !second ? null : [first, second]);
 
+  // Muted from the Playback panel, for recordings without the camera's sound
+  $: for (const el of [first, second]) if (el) el.muted = $settingsStore.muteVideo;
+
   const onError = () => {
     failed = true;
   };
@@ -48,7 +54,7 @@
         bind:this={first}
         class:standby={slot !== 0}
         aria-hidden={slot !== 0}
-        controls
+        {controls}
         playsinline
         preload="auto"
         data-testid={slot === 0 ? 'video' : 'video-standby'}
@@ -59,7 +65,7 @@
         bind:this={second}
         class:standby={slot !== 1}
         aria-hidden={slot !== 1}
-        controls
+        {controls}
         playsinline
         preload="auto"
         data-testid={slot === 1 ? 'video' : 'video-standby'}

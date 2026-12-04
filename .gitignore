@@ -4,3 +4,6 @@
 .DS_Store
 
 .env
+
+# Your own rides and GoPro videos: real locations, never commit them
+/public/data/

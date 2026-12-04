@@ -5,6 +5,7 @@ import { get } from 'svelte/store';
 import { tick } from 'svelte';
 import { routeStore } from '../../src/stores/routeStore.js';
 import { overlayStore } from '../../src/stores/overlayStore.js';
+import { settingsStore } from '../../src/stores/settingsStore.js';
 import { installFrameClock } from '../helpers/browser.js';
 import { gpxFile, makeRide, RIDE_START } from '../helpers/gpx.js';
 import { chooseFile } from '../helpers/ui.js';
@@ -155,6 +156,87 @@ describe('overlay mode', () => {
   it('ignores Space and R outside overlay mode', async () => {
     await press(' ');
     expect(get(routeStore).paused).toBe(false);
+  });
+});
+
+describe('overlay mode with a GoPro video', () => {
+  const withVideo = async () => {
+    await loadRide();
+    routeStore.update((s) => ({
+      ...s,
+      videos: [{ url: 'blob:x', name: 'GX010001.MP4', syncedBy: 'gps', duration: 30, rideStart: 0, offset: 0 }],
+    }));
+    await tick();
+  };
+  const layout = () => get(settingsStore).overlayVideo;
+  const hasClass = (name) => main().classList.contains(name);
+  const slotStyle = (testId) => screen.getByTestId(testId).getAttribute('style') ?? '';
+
+  it('hides the video by default, so the map fills the window', async () => {
+    await withVideo();
+    await press('o');
+    expect(hasClass('video-inset') || hasClass('video-main')).toBe(false);
+    expect(screen.getByTestId('map').classList.contains('fill')).toBe(true);
+  });
+
+  it('cycles the layout with V: video in a corner, video filling the window, then off', async () => {
+    await withVideo();
+    await press('o');
+
+    await press('v');
+    expect(layout()).toBe('inset');
+    expect(hasClass('video-inset')).toBe(true);
+    expect(screen.getByTestId('map').classList.contains('fill')).toBe(true);
+    expect(slotStyle('video-slot')).toMatch(/--inset-width: 33vw; top: 1\.5rem; right: 1\.5rem/);
+
+    await press('v');
+    expect(hasClass('video-main')).toBe(true);
+    // The map becomes the 16:9 box in the corner
+    expect(screen.getByTestId('map').classList.contains('fill')).toBe(false);
+    expect(screen.getByTestId('map').classList.contains('wide')).toBe(true);
+    expect(slotStyle('map-slot')).toMatch(/--inset-width: 33vw/);
+    expect(slotStyle('video-slot')).toBe('');
+
+    await press('v');
+    expect(layout()).toBe('off');
+    expect(hasClass('video-inset') || hasClass('video-main')).toBe(false);
+  });
+
+  it('puts the corner box where the settings say, at the size they say', async () => {
+    settingsStore.update((s) => ({ ...s, overlayVideo: 'inset', overlayCorner: 'bottom-left', overlayVideoSize: 'large' }));
+    await withVideo();
+    await press('o');
+    expect(slotStyle('video-slot')).toMatch(/--inset-width: 50vw; bottom: 1\.5rem; left: 1\.5rem/);
+  });
+
+  it('only lays out the video in overlay mode', async () => {
+    settingsStore.update((s) => ({ ...s, overlayVideo: 'main' }));
+    await withVideo();
+    expect(hasClass('video-main')).toBe(false);
+    expect(slotStyle('map-slot')).toBe('');
+  });
+
+  it('hides the video controls in overlay mode, so they are not recorded', async () => {
+    await withVideo();
+    expect(screen.getByTestId('video').controls).toBe(true);
+    await press('o');
+    expect(screen.getByTestId('video').controls).toBe(false);
+    await press('Escape');
+    expect(screen.getByTestId('video').controls).toBe(true);
+  });
+
+  it('mentions V in the hint', async () => {
+    await withVideo();
+    await press('o');
+    expect(screen.getByRole('status').textContent).toMatch(/V\s*video layout/);
+  });
+
+  it('ignores V without a video', async () => {
+    await loadRide();
+    await press('o');
+    await press('v');
+    expect(layout()).toBe('off');
+    expect(screen.getByRole('status').textContent).not.toMatch(/video layout/);
   });
 });
 

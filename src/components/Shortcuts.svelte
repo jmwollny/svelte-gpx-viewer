@@ -2,6 +2,7 @@
   // Listens for keyboard shortcuts (see src/lib/shortcuts.js). Renders nothing.
   import { routeStore } from '../stores/routeStore.js';
   import { overlayStore } from '../stores/overlayStore.js';
+  import { nextOverlayVideo, settingsStore } from '../stores/settingsStore.js';
   import { shortcutFor } from '../lib/shortcuts.js';
 
   export let player;
@@ -18,6 +19,10 @@
     e.preventDefault();
     if (action === 'toggleOverlay') setOverlay(!$overlayStore);
     else if (action === 'exitOverlay') setOverlay(false);
+    else if (action === 'cycleOverlayVideo') {
+      if ($routeStore.videos.length === 0) return;
+      settingsStore.update((s) => ({ ...s, overlayVideo: nextOverlayVideo(s.overlayVideo) }));
+    }
     else player[action]();
   };
 </script>

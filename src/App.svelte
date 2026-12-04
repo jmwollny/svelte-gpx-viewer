@@ -2,11 +2,13 @@
   import 'carbon-components-svelte/css/all.css';
   import { routeStore } from './stores/routeStore.js';
   import { overlayStore } from './stores/overlayStore.js';
+  import { OVERLAY_SIZES, settingsStore } from './stores/settingsStore.js';
   import { createPlayer } from './lib/player.js';
   import ElevationSource from './components/ElevationSource.svelte';
   import MapControls from './components/MapControls.svelte';
   import MapView from './components/MapView.svelte';
   import OverlayHint from './components/OverlayHint.svelte';
+  import OverlayVideoOptions from './components/OverlayVideoOptions.svelte';
   import PanelSection from './components/PanelSection.svelte';
   import ProgressInfo from './components/ProgressInfo.svelte';
   import RideStats from './components/RideStats.svelte';
@@ -25,18 +27,36 @@
   // Terrain heights are only known once the map's tiles load, so re-read the
   // height under the marker whenever the map settles.
   $: if (map) map.on('idle', player.refreshTerrain);
+
+  $: hasVideo = $routeStore.videos.length > 0;
+  // How the video shows in overlay mode: 'off', 'inset' (video in a corner
+  // of the map) or 'main' (video fills the window, map in a corner)
+  $: overlayVideo = $overlayStore && hasVideo ? $settingsStore.overlayVideo : 'off';
+  // The box in the corner, whichever of the two it holds: 16:9, a share of
+  // the window's width, and in the chosen corner
+  $: insetWidth = `${Math.round((OVERLAY_SIZES[$settingsStore.overlayVideoSize] ?? 0.33) * 100)}vw`;
+  $: insetStyle = [
+    `--inset-width: ${insetWidth}`,
+    ...$settingsStore.overlayCorner.split('-').map((side) => `${side}: 1.5rem`),
+  ].join('; ');
 </script>
 
 <Shortcuts {player} />
 <OverlayHint />
 
-<div id="main" class:overlay={$overlayStore}>
+<div
+  id="main"
+  class:overlay={$overlayStore}
+  class:video-inset={overlayVideo === 'inset'}
+  class:video-main={overlayVideo === 'main'}
+>
   <!-- Hidden rather than removed in overlay mode, so form fields keep their text -->
   <div class="left-panel" data-testid="controls">
     <h1 class="title">{$routeStore.name || 'GPX route viewer'}</h1>
     <PanelSection title="Playback">
       <MapControls {player} />
       <RouteSlider {player} />
+      <OverlayVideoOptions />
     </PanelSection>
     <PanelSection title="Ride">
       <ProgressInfo />
@@ -49,13 +69,18 @@
       {/key}
     </PanelSection>
   </div>
-  <div class="right-panel" class:with-video={$routeStore.videos.length > 0}>
-    <!-- Hidden, not removed, in overlay mode: the video keeps driving the map -->
-    <div class="video-slot" data-testid="video-slot">
-      <VideoPanel {player} />
+  <div class="right-panel" class:with-video={hasVideo}>
+    <!-- Hidden, not removed, in overlay mode (unless it's asked for there):
+         the video keeps driving the map -->
+    <div
+      class="video-slot"
+      data-testid="video-slot"
+      style={overlayVideo === 'inset' ? insetStyle : null}
+    >
+      <VideoPanel {player} controls={!$overlayStore} />
     </div>
-    <div class="map-slot">
-      <MapView bind:map fill={$overlayStore} wide={$routeStore.videos.length > 0}>
+    <div class="map-slot" data-testid="map-slot" style={overlayVideo === 'main' ? insetStyle : null}>
+      <MapView bind:map fill={$overlayStore && overlayVideo !== 'main'} wide={hasVideo}>
         <RideStats />
       </MapView>
     </div>
@@ -133,5 +158,45 @@
   #main.overlay .left-panel,
   #main.overlay .video-slot {
     display: none;
+  }
+  /* The clip label and any error message stay out of the recording */
+  #main.overlay .video-slot :global(.clip),
+  #main.overlay .video-slot :global(.error) {
+    display: none;
+  }
+
+  /*
+    Overlay mode with the video. One of the two fills the window and the
+    other is a 16:9 box in a corner; App sets --inset-width and the corner's
+    offsets on that box's slot (insetStyle).
+  */
+  #main.video-inset .video-slot,
+  #main.video-main .map-slot {
+    position: fixed;
+    z-index: 5;
+    width: var(--inset-width);
+    height: auto;
+    flex: none;
+    --media-width: var(--inset-width);
+  }
+  #main.video-inset .video-slot {
+    display: flex;
+  }
+  #main.video-main .map-slot {
+    height: calc(var(--inset-width) * 9 / 16);
+    --stats-scale: 0.7;
+  }
+  /* The video fills the window, as large as fits at 16:9, on black */
+  #main.video-main .video-slot {
+    display: flex;
+    position: fixed;
+    inset: 0;
+    align-items: center;
+    justify-content: center;
+    background: #000;
+    --media-width: min(100vw, calc(100vh * 16 / 9));
+  }
+  #main.video-main .video-slot :global(video) {
+    border-radius: 0;
   }
 </style>

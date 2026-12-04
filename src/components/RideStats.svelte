@@ -39,6 +39,8 @@
     color: #fff;
     pointer-events: none;
     font-variant-numeric: tabular-nums;
+    /* Smaller when the map is a small box in a corner (see App.svelte) */
+    zoom: var(--stats-scale, 1);
   }
   .stat {
     display: grid;

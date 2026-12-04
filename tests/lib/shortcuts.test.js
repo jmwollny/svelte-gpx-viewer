@@ -16,6 +16,11 @@ describe('shortcutFor', () => {
     expect(shortcutFor(key('R'), { overlay: true })).toBe('restart');
   });
 
+  it('cycles the video layout with V, only in overlay mode', () => {
+    expect(shortcutFor(key('v'), { overlay: false })).toBeNull();
+    expect(shortcutFor(key('V'), { overlay: true })).toBe('cycleOverlayVideo');
+  });
+
   it('ignores keys typed into fields', () => {
     for (const tag of ['input', 'textarea', 'select']) {
       const target = document.createElement(tag);

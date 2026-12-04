@@ -15,6 +15,7 @@
   export let wide = false;
 
   let mapContainer;
+  let frame;
 
   // The map canvas doesn't follow its container's size by itself here, so
   // resize it after the layout changes.
@@ -23,6 +24,15 @@
     if (map) map.resize();
   };
   $: fill, wide, resizeAfterLayout();
+
+  // Also whenever the frame's size changes some other way, such as the map
+  // being moved into a corner in overlay mode
+  let resizeObserver;
+  onMount(() => {
+    if (typeof ResizeObserver === 'undefined') return;
+    resizeObserver = new ResizeObserver(() => map?.resize());
+    resizeObserver.observe(frame);
+  });
 
   onMount(() => {
     if (!MAPBOX_TOKEN) return;
@@ -104,6 +114,7 @@
   });
 
   onDestroy(() => {
+    resizeObserver?.disconnect();
     if (map) map.remove();
   });
 
@@ -123,7 +134,7 @@
   frame rather than inside .map.
 -->
 <div class="map-wrap">
-  <div class="frame" class:wide class:fill data-testid="map">
+  <div class="frame" class:wide class:fill bind:this={frame} data-testid="map">
     <div class="map" bind:this={mapContainer} />
     {#if !MAPBOX_TOKEN}
       <p class="no-token">

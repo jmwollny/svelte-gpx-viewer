@@ -4,6 +4,7 @@
   import { onDestroy } from 'svelte';
   import { fade } from 'svelte/transition';
   import { overlayStore } from '../stores/overlayStore.js';
+  import { routeStore } from '../stores/routeStore.js';
 
   export let duration = 3000;
 
@@ -24,7 +25,9 @@
 
 {#if visible}
   <div class="hint" role="status" out:fade={{ duration: 400 }}>
-    <kbd>Space</kbd> play/pause · <kbd>R</kbd> restart · <kbd>O</kbd> or <kbd>Esc</kbd> exit overlay
+    <kbd>Space</kbd> play/pause · <kbd>R</kbd> restart ·
+    {#if $routeStore.videos.length}<kbd>V</kbd> video layout ·{/if}
+    <kbd>O</kbd> or <kbd>Esc</kbd> exit overlay
   </div>
 {/if}
 

@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import VideoPanel from '../../src/components/VideoPanel.svelte';
 import { routeStore } from '../../src/stores/routeStore.js';
+import { settingsStore } from '../../src/stores/settingsStore.js';
 import { createFakePlayer, setLoadedRide } from '../helpers/ui.js';
 
 const clip = (name, offset = 0) => ({
@@ -106,5 +107,22 @@ describe('VideoPanel', () => {
     await tick();
     expect(videoElement()).toBeNull();
     expect(lastAttached(player)).toBeNull();
+  });
+
+  it('mutes both videos when the setting is on', async () => {
+    await renderWith('GX010001.MP4', 'GX020001.MP4');
+    const both = () => [videoElement(), standbyElement()];
+    expect(both().map((v) => v.muted)).toEqual([false, false]);
+    settingsStore.update((s) => ({ ...s, muteVideo: true }));
+    await tick();
+    expect(both().map((v) => v.muted)).toEqual([true, true]);
+  });
+
+  it('can leave out the browser controls', async () => {
+    setLoadedRide();
+    showVideos('GX010001.MP4');
+    render(VideoPanel, { player: fakePlayer(), controls: false });
+    await tick();
+    expect(videoElement().controls).toBe(false);
   });
 });

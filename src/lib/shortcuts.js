@@ -4,6 +4,7 @@
 //   Esc     leave overlay mode
 //   Space   play / pause (overlay mode only, where there are no buttons)
 //   R       restart (overlay mode only)
+//   V       cycle the video layout: off, inset, main (overlay mode, with a video)
 //
 // Keys typed into a text field, or pressed with Ctrl/Cmd/Alt, are ignored.
 
@@ -15,7 +16,7 @@ const isTyping = (target) =>
  * The action for a keydown event, or null if it isn't a shortcut.
  * @param {{ key: string, target?: any, ctrlKey?: boolean, metaKey?: boolean, altKey?: boolean }} event
  * @param {{ overlay: boolean }} context
- * @returns {'toggleOverlay' | 'exitOverlay' | 'togglePause' | 'restart' | null}
+ * @returns {'toggleOverlay' | 'exitOverlay' | 'togglePause' | 'restart' | 'cycleOverlayVideo' | null}
  */
 export const shortcutFor = (event, { overlay }) => {
   if (event.ctrlKey || event.metaKey || event.altKey) return null;
@@ -26,5 +27,6 @@ export const shortcutFor = (event, { overlay }) => {
   if (key === 'Escape') return 'exitOverlay';
   if (key === ' ') return 'togglePause';
   if (key === 'r') return 'restart';
+  if (key === 'v') return 'cycleOverlayVideo';
   return null;
 };

@@ -15,7 +15,7 @@ Everything runs in your browser. Files you load are read locally and never uploa
 - **Several clips in a row**: Load every chapter of a recording, or several recordings from one ride, and they play as one video in the order they were filmed. The next clip is preloaded, so there's no gap.
 - **Sync points for edited videos**: One per cut in your edit, each with its own playback rate for sped-up footage, plus nudge buttons to line things up.
 - **Speed and elevation overlay** on the map, in km/h and metres. Elevation comes from the map's terrain model by default, since barometric and GoPro altitudes can drift by tens of metres.
-- **Overlay mode**: Hides the controls so the map fills the window, ready to record with OBS or a screen recorder.
+- **Overlay mode**: Hides the controls so the map fills the window, ready to record with OBS or a screen recorder. It can show the GoPro video too: in a corner of the map, or filling the window with the map in a corner.
 - **Ride clock time zone**, Saved per ride, so clock times read correctly for rides filmed abroad.
 
 ## Getting started
@@ -73,13 +73,22 @@ Sync points are saved in your browser for each ride.
 
 ### Recording the overlay
 
-1. Set up playback, then press **Overlay** (or **O**). The controls and video hide, and the map fills the window.
+1. Set up playback, then press **Overlay** (or **O**). The controls hide, and the map fills the window.
 2. Record the window with OBS or a screen recorder, then line the recording up with your edit.
+
+With GoPro videos loaded, you can show the video in overlay mode too, and record the footage and the map in one go. Choose how in the Playback panel:
+
+- **Video in overlay:** Off (the map alone, as above), **In a corner of the map**, or **Fills the window, map in a corner**.
+- **Corner** and **Size** (a quarter, a third or half of the window's width) of the box in the corner. Top right keeps it clear of the speed and elevation readout.
+- **Mute the video's sound**, if you don't want the camera's audio in the recording.
+
+The video's own controls are hidden in overlay mode so they don't appear in the recording; use the keys below. Screen recording re-encodes the footage, so for the sharpest result in an edited video, record the map alone and combine the two in your editor.
 
 | Key | In overlay mode |
 |---|---|
 | Space | Play / pause |
 | R | Restart |
+| V | Change how the video shows: off, in a corner, filling the window |
 | O or Esc | Leave overlay mode |
 
 ## Browser support
